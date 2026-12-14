@@ -25,7 +25,10 @@ const { svg, metaData } = get_course_map(
 
 The function reads x,y CSV coordinates in metres and checks the metadata
 map_id pair. It returns an SVG string and layout metadata without writing files.
-The full circular map fits on A4, with positive y pointing north. The first
+The A3 sheet is centred on (0, 0) at 1:10,000 with positive y pointing north.
+It covers 2970 by 4200 metres when isPortraitOrientation is true and 4200 by
+2970 metres otherwise. The preview shows the full boulder field with an
+unfilled A3 outline. Coordinates remain relative to the sheet. The first
 course point is the start triangle and the last is the double-circle finish.
 Labels use fixed offsets and can overlap. Print at actual size.
 

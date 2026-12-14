@@ -22,23 +22,29 @@ export function get_course_map(mapPath, mapMetadataPath, coursePath, courseMetad
   const boulders = readPoints(mapPath)
   const route = readPoints(coursePath)
   if (route.length < 2) throw Error('Expected at least two course points')
-  const {shape, center_x, center_y, radius} = map.bounds ?? {}
-  if (shape !== 'circle' || ![center_x,center_y,radius].every(Number.isFinite) || radius <= 0)
-    throw Error('Expected circular map bounds')
-
-  // Centre the full forest in a 190 mm diameter circle on A4.
-  const scale = Math.ceil(2000*radius/190)
+  const scale = 10000
+  const metresPerMm = scale / 1000
+  const [width,height] = course.isPortraitOrientation ? [297,420] : [420,297]
   const project = ([x,y]) => [
-    round(105+(x-center_x)*1000/scale), round(151-(y-center_y)*1000/scale)
+    round(width/2 + x/metresPerMm), round(height/2 - y/metresPerMm)
   ]
   const points = route.map(project)
+  // Keep coordinates relative to the A3 sheet while expanding the preview symmetrically.
+  let extent = Math.max(width,height)/2
+  for (const [x,y] of boulders) {
+    extent = Math.max(extent, Math.abs(x)/metresPerMm, Math.abs(y)/metresPerMm)
+  }
+  const half = Math.ceil(extent) + 5
+  const size = 2*half
+  const left = width/2-half, top = height/2-half
   const metaData = {
     format_version: 1, map_id: map.map_id, course_seed: course.course_seed,
-    page_mm: {width:210,height:297}, scale_denominator: scale,
-    center_m: [center_x,center_y], center_mm: [105,151],
+    page_mm: {width,height}, scale_denominator: scale,
+    center_m: [0,0], center_mm: [width/2,height/2],
     axes: 'east right, north up, page origin top left',
     boulder_radius_mm: 0.39, course_points_mm: points,
-    layers: ['boulders','course']
+    preview_mm: {left,top,width:size,height:size},
+    layers: ['boulders','a3','course']
   }
   const dots = boulders.map(project).map(([x,y]) =>
     `<circle cx="${x}" cy="${y}" r="${metaData.boulder_radius_mm}"/>`).join('\n')
@@ -63,16 +69,11 @@ export function get_course_map(mapPath, mapMetadataPath, coursePath, courseMetad
     const dx = (x-a)/length, dy = (y-b)/length
     return `<path d="M${round(a+start*dx)} ${round(b+start*dy)} L${round(x-end*dx)} ${round(y-end*dy)}"/>`
   })
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="210mm" height="297mm" viewBox="0 0 210 297" font-family="Arial,sans-serif" fill="#173c36">
-<rect width="210" height="297" fill="white"/>
-<text x="12" y="21" font-size="4" letter-spacing="1">ORIENTEERING</text>
-<text x="12" y="37" font-size="11" font-weight="bold">Boulder Forest</text>
-<text x="198" y="36" text-anchor="end" font-size="5">Course ${course.course_seed}</text>
-<path d="M12 43H198 M12 259H198" stroke="#79968b" stroke-width=".4"/>
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${size}mm" height="${size}mm" viewBox="${left} ${top} ${size} ${size}" font-family="Arial,sans-serif">
+<rect x="${left}" y="${top}" width="${size}" height="${size}" fill="white"/>
 <g id="boulders" fill="#171c1b">${dots}</g>
+<rect id="a3" width="${width}" height="${height}" fill="none" stroke="#007b96" stroke-width=".8"/>
 <g id="course" fill="none" stroke="#ad126b" stroke-width=".55">${legs.join('')}${symbols.join('')}</g>
-<text x="12" y="273" font-size="5">1 : ${scale}</text>
-<text x="198" y="273" text-anchor="end" font-size="4">North up</text>
 </svg>`
   return {svg, metaData}
 }
