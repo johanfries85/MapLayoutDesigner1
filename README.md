@@ -1,6 +1,6 @@
 # Map Layout Designer
 
-With Node.js 22 or newer, run npm run test_get_course_map and open
+With Node.js 22 or newer, run npm ci once, then npm run test_get_course_map and open
 http://127.0.0.1:4175. The preview generates automatically on page load and
 refresh. After changing either seed, click Generate to update the preview.
 Stop the server with Ctrl+C. For a single run use node test_get_course_map.mjs 1 2.
@@ -34,7 +34,12 @@ boundary. The preview checkbox shows or hides those boulders in red without
 regenerating the map. Coordinates remain relative to the sheet. The first
 course point is the start triangle and the last is the double-circle finish.
 Control numbers sit opposite the angle between adjacent legs, or to the left
-of straight legs. The A3 and map information outlines can be toggled independently.
+of straight legs. Arimo digits are rendered as SVG paths. If a number overlaps
+or comes within 20 m of a visible boulder edge, the renderer finds the nearest
+translation on a 0.01 m grid that clears all such edges by at least 20 m and
+keeps the ink at least 30 m from its control centre. If no move shorter than
+50 m qualifies, it keeps the initial position. The A3 and map information
+outlines can be toggled independently.
 Print at actual size.
 
 # Separate GeoJSON prototype

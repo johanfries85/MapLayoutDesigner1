@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs'
+import { numberShape, placeNumber } from './number_placement.mjs'
 
 function readPoints(path) {
   const [header, ...rows] = readFileSync(path, 'utf8').trim().split(/\r?\n/)
@@ -14,7 +15,7 @@ function readPoints(path) {
 const round = value => Number(value.toFixed(3))
 const controlRadius = 3
 
-function controlLabel(route,i) {
+function controlLabel(route,i,points,visibleMm,boulderRadius,metresPerMm) {
   const [x,y] = route[i]
   function direction([a,b]) {
     const length = Math.hypot(a-x,b-y) || 1
@@ -27,7 +28,11 @@ function controlLabel(route,i) {
   const [dx,dy] = length < 1e-12 ? [-by,bx] : [-(ax+bx)/length,-(ay+by)/length]
   const scale = controlRadius / 37.5
   const offset = 108 * scale
-  return `<text x="${round(dx*offset)}" y="${round(-dy*offset)}" text-anchor="middle" dominant-baseline="middle" fill="#ad126b" stroke="none" font-size="${85.725*scale}">${i}</text>`
+  const shape = numberShape(i,85.725*scale)
+  const initial = [round(dx*offset),round(-dy*offset)]
+  const relative = visibleMm.map(([a,b])=>[a-points[i][0],b-points[i][1]])
+  const [u,v] = placeNumber(shape,initial,relative,boulderRadius,metresPerMm)
+  return `<path aria-label="${i}" transform="translate(${u} ${v})" fill="#ad126b" fill-rule="evenodd" stroke="none" d="${shape.path}"/>`
 }
 
 function informationPath(rect, project, metresPerMm) {
@@ -98,7 +103,8 @@ export function get_course_map(mapPath, mapMetadataPath, coursePath, courseMetad
     preview_mm: {left,top,width:size,height:size},
     layers: ['boulders',...(preview ? ['excluded-boulders'] : []),...(info ? ['map-information'] : []),'a3','course']
   }
-  const dots = group => group.map(project).map(([x,y]) =>
+  const visibleMm = visible.map(project)
+  const dots = group => group.map(([x,y]) =>
     `<circle cx="${x}" cy="${y}" r="${metaData.boulder_radius_mm}"/>`).join('\n')
   const symbols = points.map(([x,y],i) => {
     const end = i === points.length-1
@@ -109,7 +115,7 @@ export function get_course_map(mapPath, mapMetadataPath, coursePath, courseMetad
       const angle = Math.atan2(points[1][1]-y,points[1][0]-x)*180/Math.PI
       symbol = `<path transform="rotate(${angle})" d="M3.6 0 L-1.8 3.118 V-3.118 Z"/>`
     }
-    const label = i && !end ? controlLabel(route,i) : ''
+    const label = i && !end ? controlLabel(route,i,points,visibleMm,metaData.boulder_radius_mm,metresPerMm) : ''
     return `<g transform="translate(${x} ${y})">${symbol}${label}</g>`
   })
   const legs = points.slice(1).map(([x,y],i) => {
@@ -123,8 +129,8 @@ export function get_course_map(mapPath, mapMetadataPath, coursePath, courseMetad
   })
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${size}mm" height="${size}mm" viewBox="${left} ${top} ${size} ${size}" font-family="Arial,sans-serif">
 <rect x="${left}" y="${top}" width="${size}" height="${size}" fill="white"/>
-<g id="boulders" fill="#171c1b">${dots(visible)}</g>
-${preview ? `<g id="excluded-boulders" fill="#e02020">${dots(excluded)}</g>` : ''}
+<g id="boulders" fill="#171c1b">${dots(visibleMm)}</g>
+${preview ? `<g id="excluded-boulders" fill="#e02020">${dots(excluded.map(project))}</g>` : ''}
 ${overlay}
 <rect id="a3" width="${width}" height="${height}" fill="none" stroke="#007b96" stroke-width=".8"/>
 <g id="course" fill="none" stroke="#ad126b" stroke-width=".55">${legs.join('')}${symbols.join('')}</g>

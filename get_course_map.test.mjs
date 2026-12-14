@@ -4,6 +4,39 @@ import { mkdtempSync, writeFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { get_course_map } from './get_course_map.mjs'
+import { numberShape, placeNumber } from './number_placement.mjs'
+
+test('a boulder 10 m from the rightmost ink moves the number exactly 10 m left', () => {
+  const shape = numberShape(12,6.858)
+  const [x,y] = shape.edges.reduce((a,b)=>a[0]>b[0]?a:b)
+  const boulder = [8.64+x/1000+1.39,y/1000]
+  assert.deepEqual(placeNumber(shape,[8.64,0],[boulder],0.39,10),[7.64,0])
+  assert.deepEqual(placeNumber(shape,[7.64,0],[boulder],0.39,10),[7.64,0])
+})
+
+// Square ink gives exact distances for testing the search constraints.
+function square(r) {
+  return {extent:Math.SQRT2*r,edges:[
+    [-r,-r,r,-r],[r,-r,r,r],[r,r,-r,r],[-r,r,-r,-r]
+  ]}
+}
+
+test('the nearest move must keep all ink at least 30 m from the control centre', () => {
+  const shape = square(1000)
+  assert.deepEqual(placeNumber(shape,[5,0],[[7.39,0]],0.39,10),[4,0])
+  const [x,y] = placeNumber(shape,[5,0],[[7,0]],0.39,10)
+  assert.ok(Math.hypot(Math.max(0,Math.abs(x)-1),Math.max(0,Math.abs(y)-1))>=3)
+  assert.ok(Math.hypot(5-x,y)<5)
+  assert.notDeepEqual([x,y],[5,0])
+})
+
+test('overlap permits a 49.99 m move but never 50 m or more', () => {
+  const move = r => placeNumber(square(r),[12,0],[[12,0]],0.39,10)
+  const [x,y] = move(2609)
+  assert.equal(Math.round(Math.hypot(x-12,y)*1000),4999)
+  assert.deepEqual(move(2610),[12,0])
+  assert.deepEqual(move(3000),[12,0])
+})
 
 test('four exported files use the same transform and map ID', t => {
   const dir = mkdtempSync(join(tmpdir(),'layout-'))
@@ -53,8 +86,8 @@ test('four exported files use the same transform and map ID', t => {
   }
   writeFileSync(files[2],'x,y\n-100,0\n0,0\n200,0\n200,100\n')
   const labels = get_course_map(...files).svg
-  assert.match(labels, /<text x="0" y="-8.64" [^>]*>1<\/text>/)
-  assert.match(labels, /<text x="6.109" y="6.109" [^>]*>2<\/text>/)
+  assert.ok(labels.includes('aria-label="1" transform="translate(0 -8.64)"'))
+  assert.ok(labels.includes('aria-label="2" transform="translate(6.109 6.109)"'))
   writeFileSync(files[2],'x,y\n1,\n')
   assert.throws(()=>get_course_map(...files),/Invalid coordinates/)
   writeFileSync(files[3],JSON.stringify({map_id:'b',course_seed:2}))
