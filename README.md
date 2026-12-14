@@ -1,8 +1,8 @@
 # Map Layout Designer
 
-With Node.js 22 or newer, run npm run test_get_layout and open
+With Node.js 22 or newer, run npm run test_get_map_section and open
 http://127.0.0.1:4175. Choose map and course seeds and click Generate layout.
-Stop the server with Ctrl+C. For a single run use node test_get_layout.mjs 1 2.
+Stop the server with Ctrl+C. For a single run use node test_get_map_section.mjs 1 2.
 Run npm test for independent unit tests.
 
 The interactive script imports exportMap and exportCourse from these locations
@@ -11,15 +11,15 @@ relative to this repository. Only the script needs the sibling repositories.
 - ../../map_generators/BoulderForestGenerator1/map_generation/exportMap.js
 - ../../course_setters/CourseSetter1/exportCourse.mjs
 
-Each run replaces map.csv, map.json, course.csv, course.json, layout.svg and
-layout.json in the ignored tmp_dir directory. A failed run can leave outputs
+Each run replaces boulders.csv, boulders_metadata.json, course_points.csv, course_points_metadata.json, map_section.svg and
+map_section_metadata.json in the ignored tmp_dir directory. A failed run can leave outputs
 from a previous run. Use the preview only after successful generation.
 
 ~~~js
-import { get_layout } from './get_layout.mjs'
-const { svg, metaData } = get_layout(
-  'tmp_dir/map.csv', 'tmp_dir/map.json',
-  'tmp_dir/course.csv', 'tmp_dir/course.json'
+import { get_map_section } from './get_map_section.mjs'
+const { svg, metaData } = get_map_section(
+  'tmp_dir/boulders.csv', 'tmp_dir/boulders_metadata.json',
+  'tmp_dir/course_points.csv', 'tmp_dir/course_points_metadata.json'
 )
 ~~~
 

@@ -13,7 +13,7 @@ function readPoints(path) {
 
 const round = value => Number(value.toFixed(3))
 
-export function get_layout(mapPath, mapMetadataPath, coursePath, courseMetadataPath) {
+export function get_map_section(mapPath, mapMetadataPath, coursePath, courseMetadataPath) {
   const map = JSON.parse(readFileSync(mapMetadataPath, 'utf8'))
   const course = JSON.parse(readFileSync(courseMetadataPath, 'utf8'))
   if (typeof map.map_id !== 'string' || !map.map_id.trim() || map.map_id !== course.map_id)

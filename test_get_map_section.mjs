@@ -3,20 +3,20 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { exportMap } from '../../map_generators/BoulderForestGenerator1/map_generation/exportMap.js'
 import { exportCourse } from '../../course_setters/CourseSetter1/exportCourse.mjs'
-import { get_layout } from './get_layout.mjs'
+import { get_map_section } from './get_map_section.mjs'
 
 const dir = join(import.meta.dirname, 'tmp_dir')
 mkdirSync(dir, {recursive:true})
-const paths = ['map.csv','map.json','course.csv','course.json'].map(name => join(dir,name))
+const paths = ['boulders.csv','boulders_metadata.json','course_points.csv','course_points_metadata.json'].map(name => join(dir,name))
 
 function generate(mapSeed, courseSeed) {
   for (const seed of [mapSeed, courseSeed])
     if (!Number.isInteger(seed) || seed < 1 || seed > 4294967295) throw Error('Invalid seed')
   exportMap(mapSeed, paths[0], paths[1])
   exportCourse(courseSeed, ...paths)
-  const {svg, metaData} = get_layout(...paths)
-  writeFileSync(join(dir,'layout.svg'),svg)
-  writeFileSync(join(dir,'layout.json'),JSON.stringify(metaData,null,2)+'\n')
+  const {svg, metaData} = get_map_section(...paths)
+  writeFileSync(join(dir,'map_section.svg'),svg)
+  writeFileSync(join(dir,'map_section_metadata.json'),JSON.stringify(metaData,null,2)+'\n')
   return svg
 }
 
@@ -30,7 +30,7 @@ if (process.argv.length > 2) {
     res.setHeader('Cache-Control','no-store')
     if (req.method === 'GET' && url.pathname === '/') {
       res.setHeader('Content-Type','text/html')
-      return res.end(readFileSync(new URL('./test_get_layout.html',import.meta.url)))
+      return res.end(readFileSync(new URL('./test_get_map_section.html',import.meta.url)))
     }
     if (req.method !== 'POST' || url.pathname !== '/generate' || req.headers.origin !== origin) {
       res.writeHead(404).end()

@@ -1,6 +1,6 @@
 <!doctype html>
 <meta charset="utf-8">
-<title>Test get_layout()</title>
+<title>Test get_map_section()</title>
 <style>
 body{margin:0;background:#e6eeea;color:#193e37;font:16px system-ui}
 form{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:16px;background:white;padding:16px}
@@ -11,10 +11,10 @@ p{text-align:center}
 img{display:block;width:min(95%,760px);margin:20px auto;box-shadow:0 6px 24px #1232}
 </style>
 <form>
-<strong>Test get_layout()</strong>
+<strong>Test get_map_section()</strong>
 <label>Map seed <input name="map" type="number" min="1" max="4294967295" value="1" required></label>
 <label>Course seed <input name="course" type="number" min="1" max="4294967295" value="1" required></label>
-<button>Generate layout</button>
+<button>Generate section</button>
 </form>
 <p role="status">Choose seeds to preview a course.</p>
 <img alt="">
@@ -33,7 +33,7 @@ form.onsubmit = async event => {
     const response = await fetch('/generate?'+query,{method:'POST'})
     if (!response.ok) throw Error(await response.text())
     preview.src = URL.createObjectURL(await response.blob())
-    message.textContent = 'Saved map '+query.get('map')+' and course '+query.get('course')+' in tmp_dir/layout.svg and tmp_dir/layout.json'
+    message.textContent = 'Saved map '+query.get('map')+' and course '+query.get('course')+' in tmp_dir/map_section.svg and tmp_dir/map_section_metadata.json'
   } catch (error) {
     message.textContent = error.message
   } finally {
