@@ -11,9 +11,9 @@ relative to this repository. Only the script needs the sibling repositories.
 - ../../map_generators/BoulderForestGenerator1/map_generation/exportMap.js
 - ../../course_setters/CourseSetter1/exportCourse.mjs
 
-Each run replaces boulders.csv, boulders_metadata.json, course_points.csv, course_points_metadata.json, map_with_course.svg and
-map_with_course_metadata.json in the ignored tmp_dir directory. A failed run can leave outputs
-from a previous run. Use the preview only after successful generation.
+Each run replaces four inputs in the ignored tmp_dir directory
+(boulders.csv, boulders_metadata.json, course_points.csv and course_points_metadata.json).
+The test script previews the SVG in the browser without saving the SVG or layout metadata.
 
 ~~~js
 import { get_course_map } from './get_course_map.mjs'

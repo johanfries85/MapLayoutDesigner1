@@ -33,7 +33,7 @@ form.onsubmit = async event => {
     const response = await fetch('/generate?'+query,{method:'POST'})
     if (!response.ok) throw Error(await response.text())
     preview.src = URL.createObjectURL(await response.blob())
-    message.textContent = 'Saved map '+query.get('map')+' and course '+query.get('course')+' in tmp_dir/map_with_course.svg and tmp_dir/map_with_course_metadata.json'
+    message.textContent = 'Previewing map '+query.get('map')+' and course '+query.get('course')
   } catch (error) {
     message.textContent = error.message
   } finally {
