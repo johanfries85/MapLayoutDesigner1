@@ -8,31 +8,46 @@ input,button{padding:9px;font:inherit;border:1px solid #aec5bc;border-radius:6px
 button{color:white;background:#185648;cursor:pointer}
 button:disabled{opacity:.5}
 p{text-align:center}
-img{display:block;width:min(95%,760px);margin:20px auto;box-shadow:0 6px 24px #1232}
+#preview svg{display:block;width:min(95%,760px);height:auto;margin:20px auto;box-shadow:0 6px 24px #1232}
+#preview.hide-excluded-boulders #excluded-boulders,
+#preview.hide-a3 #a3,
+#preview.hide-map-information #map-information{display:none}
+#show-excluded{accent-color:#e02020}
+#show-a3{accent-color:#007b96}
+#show-info{accent-color:#b26200}
 </style>
 <form>
 <strong>Test get_course_map()</strong>
 <label>Map seed <input name="map" type="number" min="1" max="4294967295" value="1" required></label>
 <label>Course seed <input name="course" type="number" min="1" max="4294967295" value="1" required></label>
 <button>Generate</button>
+<label><input id="show-excluded" data-layer="excluded-boulders" type="checkbox" checked> Show excluded boulders in red</label>
+<label><input id="show-a3" data-layer="a3" type="checkbox" checked> Show A3 outline</label>
+<label><input id="show-info" data-layer="map-information" type="checkbox" checked> Show map information outline</label>
 </form>
-<p role="status">Choose seeds to preview a course.</p>
-<img alt="">
+<p role="status"></p>
+<div id="preview"></div>
 <script type="module">
 const form = document.querySelector('form')
 const message = document.querySelector('p')
-const preview = document.querySelector('img')
+const preview = document.querySelector('#preview')
+for (const toggle of form.querySelectorAll('[data-layer]')) {
+  const update = () => preview.classList.toggle('hide-'+toggle.dataset.layer, !toggle.checked)
+  toggle.onchange = update
+  update()
+}
 form.onsubmit = async event => {
   event.preventDefault()
   const query = new URLSearchParams(new FormData(form))
   form.querySelector('button').disabled = true
   message.textContent = 'Generating map and course...'
-  URL.revokeObjectURL(preview.src)
-  preview.removeAttribute('src')
+  preview.replaceChildren()
   try {
     const response = await fetch('/generate?'+query,{method:'POST'})
     if (!response.ok) throw Error(await response.text())
-    preview.src = URL.createObjectURL(await response.blob())
+    const svg = new DOMParser().parseFromString(await response.text(),'image/svg+xml')
+    if (svg.documentElement.localName !== 'svg') throw Error('Invalid preview SVG')
+    preview.replaceChildren(svg.documentElement)
     message.textContent = 'Previewing map '+query.get('map')+' and course '+query.get('course')
   } catch (error) {
     message.textContent = error.message
@@ -40,4 +55,5 @@ form.onsubmit = async event => {
     form.querySelector('button').disabled = false
   }
 }
+form.requestSubmit()
 </script>

@@ -1,7 +1,8 @@
 # Map Layout Designer
 
 With Node.js 22 or newer, run npm run test_get_course_map and open
-http://127.0.0.1:4175. Choose map and course seeds and click Generate.
+http://127.0.0.1:4175. The preview generates automatically on page load and
+refresh. After changing either seed, click Generate to update the preview.
 Stop the server with Ctrl+C. For a single run use node test_get_course_map.mjs 1 2.
 Run npm test for independent unit tests.
 
@@ -27,10 +28,14 @@ The function reads x,y CSV coordinates in metres and checks the metadata
 map_id pair. It returns an SVG string and layout metadata without writing files.
 The A3 sheet is centred on (0, 0) at 1:10,000 with positive y pointing north.
 It covers 2970 by 4200 metres when isPortraitOrientation is true and 4200 by
-2970 metres otherwise. The preview shows the full boulder field with an
-unfilled A3 outline. Coordinates remain relative to the sheet. The first
+2970 metres otherwise. The SVG excludes boulders whose centres fall outside
+the A3 outline or inside the selected map information region, including its
+boundary. The preview checkbox shows or hides those boulders in red without
+regenerating the map. Coordinates remain relative to the sheet. The first
 course point is the start triangle and the last is the double-circle finish.
-Labels use fixed offsets and can overlap. Print at actual size.
+Control numbers sit opposite the angle between adjacent legs, or to the left
+of straight legs. The A3 and map information outlines can be toggled independently.
+Print at actual size.
 
 # Separate GeoJSON prototype
 Use Node.js 22 or newer. No packages to install.

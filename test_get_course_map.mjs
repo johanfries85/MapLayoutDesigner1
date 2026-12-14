@@ -14,7 +14,7 @@ function generate(mapSeed, courseSeed) {
     if (!Number.isInteger(seed) || seed < 1 || seed > 4294967295) throw Error('Invalid seed')
   exportMap(mapSeed, paths[0], paths[1])
   exportCourse(courseSeed, ...paths)
-  return get_course_map(...paths).svg
+  return get_course_map(...paths, {preview:true}).svg
 }
 
 if (process.argv.length > 2) {

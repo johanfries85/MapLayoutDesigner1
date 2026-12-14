@@ -25,7 +25,9 @@ test('four exported files use the same transform and map ID', t => {
     assert.deepEqual(metaData.center_m,[0,0])
     assert.deepEqual(metaData.course_points_mm,[[width/2,height/2],[x,y]])
     assert.ok(svg.includes(`viewBox="${width/2-255} ${height/2-255} 510 510"`))
-    assert.ok(svg.includes(`cx="${width/2-250}" cy="${height/2}"`))
+    const outside = `cx="${width/2-250}" cy="${height/2}"`
+    assert.ok(!svg.includes(outside))
+    assert.ok(get_course_map(...files,{preview:true}).svg.includes(outside))
     assert.ok(svg.includes(`<rect id="a3" width="${width}" height="${height}" fill="none"`))
     assert.ok(svg.includes(`cx="${x}" cy="${y}"`))
     assert.ok(svg.includes(`translate(${x} ${y})`))
@@ -37,6 +39,10 @@ test('four exported files use the same transform and map ID', t => {
     return get_course_map(...files).svg
   }
   assert.match(renderInfo(rect), /id="map-information" d="M0 0 H210 V148.5 H0 Z" fill="none"/)
+  assert.doesNotMatch(renderInfo(rect), /cx="210" cy="148.5"/)
+  assert.match(get_course_map(...files,{preview:true}).svg,
+    /id="excluded-boulders" fill="#e02020"><circle cx="210" cy="148.5"/)
+  assert.match(renderInfo({...rect,roundedCorner:{x:0,y:0,radius:200}}), /cx="210" cy="148.5"/)
   for (const [x,y,arc] of [
     [0,0,'H190 A20 20 0 0 0 210 128.5'],
     [-2100,0,'H20 A20 20 0 0 1 0 128.5'],
@@ -45,6 +51,10 @@ test('four exported files use the same transform and map ID', t => {
   ]) {
     assert.ok(renderInfo({...rect,roundedCorner:{x,y,radius:200}}).includes(arc))
   }
+  writeFileSync(files[2],'x,y\n-100,0\n0,0\n200,0\n200,100\n')
+  const labels = get_course_map(...files).svg
+  assert.match(labels, /<text x="0" y="-8.64" [^>]*>1<\/text>/)
+  assert.match(labels, /<text x="6.109" y="6.109" [^>]*>2<\/text>/)
   writeFileSync(files[2],'x,y\n1,\n')
   assert.throws(()=>get_course_map(...files),/Invalid coordinates/)
   writeFileSync(files[3],JSON.stringify({map_id:'b',course_seed:2}))
