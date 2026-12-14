@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { mkdtempSync, writeFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { get_map_section } from './get_map_section.mjs'
+import { get_course_map } from './get_course_map.mjs'
 
 test('four exported files use the same transform and map ID', t => {
   const dir = mkdtempSync(join(tmpdir(),'layout-'))
@@ -15,12 +15,12 @@ test('four exported files use the same transform and map ID', t => {
   writeFileSync(files[1],JSON.stringify({map_id:'a',bounds}))
   writeFileSync(files[2],csv)
   writeFileSync(files[3],JSON.stringify({map_id:'a',course_seed:2}))
-  const {svg,metaData} = get_map_section(...files)
+  const {svg,metaData} = get_course_map(...files)
   assert.deepEqual(metaData.course_points_mm,[[105,151],[115,141]])
   assert.match(svg,/cx="115" cy="141"/)
   assert.match(svg,/translate\(115 141\)/)
   writeFileSync(files[2],'x,y\n1,\n')
-  assert.throws(()=>get_map_section(...files),/Invalid coordinates/)
+  assert.throws(()=>get_course_map(...files),/Invalid coordinates/)
   writeFileSync(files[3],JSON.stringify({map_id:'b',course_seed:2}))
-  assert.throws(()=>get_map_section(...files),/map_id/)
+  assert.throws(()=>get_course_map(...files),/map_id/)
 })

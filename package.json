@@ -3,8 +3,8 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "node --test layout.test.js get_map_section.test.mjs",
+    "test": "node --test layout.test.js get_course_map.test.mjs",
     "example": "node cli.js examples/map.geojson examples/course.geojson output/lakeside",
-    "test_get_map_section": "node test_get_map_section.mjs"
+    "test_get_course_map": "node test_get_course_map.mjs"
   }
 }
