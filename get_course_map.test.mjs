@@ -29,6 +29,21 @@ test('four exported files use the same transform and map ID', t => {
     assert.ok(svg.includes(`<rect id="a3" width="${width}" height="${height}" fill="none"`))
     assert.ok(svg.includes(`cx="${x}" cy="${y}"`))
     assert.ok(svg.includes(`translate(${x} ${y})`))
+    assert.doesNotMatch(svg,/id="map-information"/)
+  }
+  const rect = {left:-2100,right:0,top:1485,bottom:0}
+  function renderInfo(selectedMapInformationRectangle) {
+    writeFileSync(files[3],JSON.stringify({map_id:'a',course_seed:2,isPortraitOrientation:false,selectedMapInformationRectangle}))
+    return get_course_map(...files).svg
+  }
+  assert.match(renderInfo(rect), /id="map-information" d="M0 0 H210 V148.5 H0 Z" fill="none"/)
+  for (const [x,y,arc] of [
+    [0,0,'H190 A20 20 0 0 0 210 128.5'],
+    [-2100,0,'H20 A20 20 0 0 1 0 128.5'],
+    [0,1485,'H190 A20 20 0 0 1 210 20'],
+    [-2100,1485,'H20 A20 20 0 0 0 0 20']
+  ]) {
+    assert.ok(renderInfo({...rect,roundedCorner:{x,y,radius:200}}).includes(arc))
   }
   writeFileSync(files[2],'x,y\n1,\n')
   assert.throws(()=>get_course_map(...files),/Invalid coordinates/)

@@ -13,6 +13,22 @@ function readPoints(path) {
 
 const round = value => Number(value.toFixed(3))
 
+function informationPath(rect, project, metresPerMm) {
+  const {left,right,top,bottom,roundedCorner: corner} = rect
+  const [x0,y0] = project([left,top])
+  const [x1,y1] = project([right,bottom])
+  if (!corner) return `M${x0} ${y0} H${x1} V${y1} H${x0} Z`
+
+  // Approach the selected corner horizontally and leave it vertically.
+  const [x,y] = project([corner.x,corner.y])
+  const ox = corner.x === right ? x0 : x1
+  const oy = corner.y === top ? y1 : y0
+  const dx = Math.sign(ox-x), dy = Math.sign(oy-y)
+  const r = round(Math.min(corner.radius/metresPerMm, x1-x0, y1-y0))
+  const sweep = dx === dy ? 0 : 1
+  return `M${ox} ${y} H${round(x+dx*r)} A${r} ${r} 0 0 ${sweep} ${x} ${round(y+dy*r)} V${oy} H${ox} Z`
+}
+
 export function get_course_map(mapPath, mapMetadataPath, coursePath, courseMetadataPath) {
   const map = JSON.parse(readFileSync(mapMetadataPath, 'utf8'))
   const course = JSON.parse(readFileSync(courseMetadataPath, 'utf8'))
@@ -29,6 +45,10 @@ export function get_course_map(mapPath, mapMetadataPath, coursePath, courseMetad
     round(width/2 + x/metresPerMm), round(height/2 - y/metresPerMm)
   ]
   const points = route.map(project)
+  const info = course.selectedMapInformationRectangle
+  const overlay = info
+    ? `<path id="map-information" d="${informationPath(info,project,metresPerMm)}" fill="none" stroke="#b26200" stroke-width=".7"/>`
+    : ''
   // Keep coordinates relative to the A3 sheet while expanding the preview symmetrically.
   let extent = Math.max(width,height)/2
   for (const [x,y] of boulders) {
@@ -44,7 +64,7 @@ export function get_course_map(mapPath, mapMetadataPath, coursePath, courseMetad
     axes: 'east right, north up, page origin top left',
     boulder_radius_mm: 0.39, course_points_mm: points,
     preview_mm: {left,top,width:size,height:size},
-    layers: ['boulders','a3','course']
+    layers: ['boulders',...(info ? ['map-information'] : []),'a3','course']
   }
   const dots = boulders.map(project).map(([x,y]) =>
     `<circle cx="${x}" cy="${y}" r="${metaData.boulder_radius_mm}"/>`).join('\n')
@@ -72,6 +92,7 @@ export function get_course_map(mapPath, mapMetadataPath, coursePath, courseMetad
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${size}mm" height="${size}mm" viewBox="${left} ${top} ${size} ${size}" font-family="Arial,sans-serif">
 <rect x="${left}" y="${top}" width="${size}" height="${size}" fill="white"/>
 <g id="boulders" fill="#171c1b">${dots}</g>
+${overlay}
 <rect id="a3" width="${width}" height="${height}" fill="none" stroke="#007b96" stroke-width=".8"/>
 <g id="course" fill="none" stroke="#ad126b" stroke-width=".55">${legs.join('')}${symbols.join('')}</g>
 </svg>`
