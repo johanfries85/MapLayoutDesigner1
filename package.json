@@ -1,0 +1,10 @@
+{
+  "name": "map-layout-designer",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test layout.test.js get_layout.test.mjs",
+    "example": "node cli.js examples/map.geojson examples/course.geojson output/lakeside",
+    "test_get_layout": "node test_get_layout.mjs"
+  }
+}

@@ -1,0 +1,7 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","properties":{"kind":"forest"},"geometry":{"type":"Polygon","coordinates":[[[17.99,59.302],[18.003,59.303],[18.006,59.305],[18.01,59.306],[18.018,59.304],[18.02,59.32],[17.99,59.32],[17.99,59.302]]]}},
+{"type":"Feature","properties":{"kind":"water"},"geometry":{"type":"Polygon","coordinates":[[[18.004,59.303],[18.005,59.304],[18.008,59.3055],[18.01,59.305],[18.011,59.303],[18.009,59.302],[18.007,59.3025],[18.004,59.303]]]}},
+{"type":"Feature","properties":{"kind":"road"},"geometry":{"type":"LineString","coordinates":[[17.99,59.299],[18.002,59.301],[18.008,59.3005],[18.015,59.301],[18.02,59.305]]}},
+{"type":"Feature","properties":{"kind":"trail"},"geometry":{"type":"LineString","coordinates":[[18.001,59.31],[18.004,59.306],[18.002,59.305],[18.001,59.304],[18.003,59.302],[18.002,59.301]]}},
+{"type":"Feature","properties":{"kind":"trail"},"geometry":{"type":"LineString","coordinates":[[18.011,59.31],[18.011,59.307],[18.012,59.306],[18.013,59.303],[18.015,59.301]]}}
+]}
