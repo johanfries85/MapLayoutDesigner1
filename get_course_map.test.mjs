@@ -156,25 +156,19 @@ test('four exported files use the same transform and map ID', t => {
   assert.deepEqual(get_course_map(...files).metaData.layout_area_m,
     {left:-2058,right:2058,top:1443,bottom:800})
   renderInfo(rect)
-  assert.doesNotMatch(pair,/id="G[45]"/)
-  const g6 = pair.match(/id="G6" transform="translate\(17\.2 ([^)]+)\)/)[1]
-  const g7 = Number(g6)+19.66
-  for (const [id,y] of [['G6',g6],['G7',g7]]) {
-    assert.ok(pair.includes(`id="${id}" transform="translate(${g8} ${y})">\n<line x1="0" x2="${g9-g8}"`))
-  }
+  assert.doesNotMatch(pair,/id="G[4567]"|horizontal-guides/)
   for (const svg of [pair,renderInfo(rect)]) {
     checkArrow(svg,true)
     assert.ok(svg.includes('<title>Boulder Forest 127</title>'))
     const title = svg.match(/id="map-title" fill="currentColor" data-max-width="125" data-ink-height="([^"]+)" data-align-right="false" data-align-top="true" data-ink-width="([^"]+)" transform="translate\(17\.2 ([^)]+)\) scale\(([^)]+)\)"/)
     assert.ok(title)
     const [,height,width,bottom,scale] = title
-    assert.equal(bottom,g6)
     assert.ok(Math.abs(bottom-height*scale-4.2-13)<1e-6)
     const inkWidth = width*scale
     assert.ok(Math.abs(inkWidth-125)<1e-6)
     const ruler = svg.split('<g id="ruler"')[1].split('</g></g>')[0]
-    assert.ok(ruler.startsWith(' transform="translate(17.2 '+g7+')"'))
-    assert.ok(Math.abs(g7-6.5-0.32/2-Number(bottom)-13)<1e-6)
+    const baseline = Number(ruler.match(/translate\(17\.2 ([^)]+)\)/)[1])
+    assert.ok(Math.abs(baseline-6.5-0.32/2-Number(bottom)-13)<1e-6)
     const segments = [...ruler.matchAll(/<rect x="([^"]+)" y="-6.5" width="10" height="1.9" fill="([^"]+)"/g)]
     assert.equal(segments.length,10)
     segments.forEach(([,x,color],i)=>{
@@ -198,7 +192,7 @@ test('four exported files use the same transform and map ID', t => {
   renderInfo({...rect,right:-1059})
   const small = get_course_map(...files,{preview:true}).svg
   assert.match(small,/id="segment-guides"/)
-  assert.match(small,/id="horizontal-guides"/)
+  assert.doesNotMatch(small,/id="horizontal-guides"/)
   assert.doesNotMatch(small,/id="ruler"/)
   assert.doesNotMatch(small,/id="north-arrow"/)
   renderInfo(rect)

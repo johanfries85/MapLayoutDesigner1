@@ -60,16 +60,13 @@ using the saved map and course. The renderer option is `marginMetres`.
 G2 shows the original reserved area and still controls boulder exclusion.
 The layout area replaces each G2 edge shared with G1 by the corresponding
 G3 edge. Its bounds in metres are recorded in layout_area_m.
-G6 and G7 connect G8 to G9 horizontally. Their sliders show
-distances from the top of the layout area and adjust to keep both ends inside its rounded corner.
-When both the title and ruler are present, moving either slider moves both guides.
 G8 and G9 reserve 1,000 m for the center segment when possible and split
 the remaining width equally, up to 130 m per side. Their
 shared slider adjusts both outer widths equally and preserves the proportions
 when the layout area changes. The readout shows the widths in metres.
 **Restore defaults** resets the layout sliders, color and visibility controls
 while keeping the current map and course.
-The 1 km ruler starts at the title's left edge with its baseline on G7.
+The 1 km ruler starts at the title's left edge.
 Its top stroke sits 130 m below the bottom of the title. It remains visible
 when the guides are hidden. Slider adjustments affect the browser preview only.
 
@@ -82,13 +79,11 @@ height equals the distance from that edge to the top of the title's capital B.
 The arrow appears when both the ruler and title are present.
 
 The title uses the map generation seed and the Map layout color. It uses
-Segoe UI Bold from Windows when available and Arimo Bold otherwise. Its SVG
-outlines sit on G6. Reservations touching only the right of the two vertical
+Segoe UI Bold from Windows when available and Arimo Bold otherwise. Reservations touching only the right of the two vertical
 paper edges align the title to G9. All others start at G8. The title spans the distance from G8
 to G9 up to a maximum width of 1,250 m.
 When the reserved area touches the top of G1, the title's top gap from G3
-matches the outer segment width when space allows. Moving either linked slider overrides this alignment
-until you use **Restore defaults**.
+matches the outer segment width when space allows.
 
 # Separate GeoJSON prototype
 Use Node.js 22 or newer. No packages to install.

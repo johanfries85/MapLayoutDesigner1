@@ -148,7 +148,7 @@ function drawNorthArrow({contentX,spacing,heights},metrics,metresPerMm,centerX) 
 </g></g>`
 }
 
-function drawRuler({contentX,spacing,heights,guideGap}) {
+function drawRuler({contentX,spacing,heights,baselineGap}) {
   const step = spacing/10
   const segments = [], marks = []
   for (let i=0;i<=10;i++) {
@@ -160,7 +160,7 @@ function drawRuler({contentX,spacing,heights,guideGap}) {
       marks.push(`<text x="${x}" y="0">${label}</text>`)
     }
   }
-  return `<g id="ruler" transform="translate(${contentX} ${heights[1]})" data-guide-gap="${guideGap}">
+  return `<g id="ruler" transform="translate(${contentX} ${heights[1]})" data-baseline-gap="${baselineGap}">
 <g fill="currentColor" font-size="2.9" font-weight="bold" text-anchor="middle">
 ${segments.join('\n')}
 <path d="M0 -${barTop} H${spacing} M0 -${barBottom} H${spacing}" stroke="currentColor" stroke-width="${rulerStroke}"/>
@@ -179,22 +179,8 @@ function segmentGuides(area,project,metresPerMm,layout) {
 </g>`
   })
   return `<defs><clipPath id="layout-clip"><path d="${informationPath(area,project,metresPerMm)}"/></clipPath></defs>
-<g id="segment-guides" clip-path="url(#layout-clip)" data-left="${left}" data-right="${right}" data-metres-per-mm="${metresPerMm}" data-default-width="${outerMetres}">
+<g id="segment-guides" clip-path="url(#layout-clip)" data-left="${left}" data-right="${right}" data-metres-per-mm="${metresPerMm}" data-default-width="${outerMetres}" data-radius="${layout.radius}" data-top="${layout.corner?.y===area.top}">
 ${lines.join('\n')}
-</g>`
-}
-
-function horizontalGuides(info,{g8,g9,corner,radius,heights}) {
-  const horizontal = ['G6','G7'].map((id,i)=>{
-    const color = i ? '#b53521' : '#00796b'
-    const y = heights[i]
-    return `<g id="${id}" transform="translate(${g8} ${y})">
-<line x1="0" x2="${round(g9-g8)}" y1="0" y2="0" stroke="${color}" stroke-width=".8"/>
-<text x="${(g9-g8)*(i ? .65 : .35)}" y="0" dominant-baseline="central" text-anchor="middle" fill="${color}" font-size="11" font-weight="bold" stroke="white" stroke-width="3" paint-order="stroke">${id}</text>
-</g>`
-  })
-  return `<g id="horizontal-guides" clip-path="url(#layout-clip)" data-radius="${radius}" data-top="${corner?.y===info.top}">
-${horizontal.join('\n')}
 </g>`
 }
 
@@ -264,17 +250,16 @@ export function get_course_map(mapPath, mapMetadataPath, coursePath, courseMetad
   const hasRuler = layout && area.right-area.left >= 1000
   if (layout) {
     layout.contentX = metrics && alignRight ? layout.g9-Math.min(metrics.maxWidth,layout.g9-layout.g8) : layout.g8
-    layout.guideGap = metrics ? 130/metresPerMm + barTop + rulerStroke/2 : 0
+    layout.baselineGap = metrics ? 130/metresPerMm + barTop + rulerStroke/2 : 0
     if (metrics && hasRuler) {
-      layout.heights[0] = Math.max(layout.start,Math.min(layout.heights[0],layout.end-layout.guideGap))
-      layout.heights[1] = layout.heights[0]+layout.guideGap
+      layout.heights[0] = Math.max(layout.start,Math.min(layout.heights[0],layout.end-layout.baselineGap))
+      layout.heights[1] = layout.heights[0]+layout.baselineGap
     }
   }
   const ruler = hasRuler ? drawRuler(layout) : ''
   const northArrow = hasRuler && metrics
     ? drawNorthArrow(layout,metrics,metresPerMm,width/2) : ''
   const title = metrics ? drawTitle(layout,metrics,alignTop,alignRight) : ''
-  const guides = preview && layout ? horizontalGuides(area,layout) : ''
   const segments = preview && area ? segmentGuides(area,project,metresPerMm,layout) : ''
   const overlay = info
     ? `<path id="map-information" d="${informationPath(info,project,metresPerMm)}" fill="none" stroke="#b26200" stroke-width=".7"/>`
@@ -303,7 +288,7 @@ export function get_course_map(mapPath, mapMetadataPath, coursePath, courseMetad
     layout_area_m: area,
     frame_mm: {innerInset:inset, width:frameWidth, outerCornerRadius:frameWidth},
     layers: ['boulders','frame',...(preview ? ['excluded-boulders'] : []),...(info ? ['map-information'] : []),'a3',...(preview ? ['a3-inset'] : []),'course',
-      ...(segments ? ['segment-guides'] : []),...(guides ? ['horizontal-guides'] : []),
+      ...(segments ? ['segment-guides'] : []),
       ...(ruler ? ['ruler'] : []),...(title ? ['map-title'] : []),...(northArrow ? ['north-arrow'] : [])]
   }
   const visibleMm = visible.map(project)
@@ -340,7 +325,6 @@ ${overlay}
 ${preview ? `<rect id="a3-inset" x="${inset}" y="${inset}" width="${width-2*inset}" height="${height-2*inset}" fill="none" stroke="#276c42" stroke-width=".7"/>` : ''}
 <g id="course" fill="none" stroke="#ad126b" stroke-width=".55">${legs.join('')}${symbols.join('')}</g>
 ${segments}
-${guides}
 ${preview ? guideLabels(info,project,width,height,inset) : ''}
 ${ruler}
 ${title}
