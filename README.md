@@ -1,5 +1,10 @@
 # Map Layout Designer
 
+**Development reminder** — Map generation is temporarily disabled. The preview
+and command line reuse the saved boulders in tmp_dir. Set `regenerateMap` to
+`true` in test_get_course_map.mjs and restart after layout development or
+when starting without saved boulders. The map controls below then become active.
+
 With Node.js 22 or newer, run npm ci once, then npm run test_get_course_map and open
 http://127.0.0.1:4175. The preview generates automatically on page load and
 refresh. Generate map creates new boulders and applies the current course seed.
@@ -43,12 +48,21 @@ translation on a 0.01 m grid that clears all such edges by at least 20 m and
 keeps the ink at least 30 m from its control centre. If no move shorter than
 50 m qualifies, it keeps the initial position. The A3 and map information
 outlines can be toggled independently.
-The light red frame extends 25 m outward from G3 with rounded outer corners.
+The frame and ruler share the Map layout color, orange (`#dd5400`) by default.
+Pass `{mapLayoutColor: '#335577'}` as the fifth argument to `get_course_map` to
+choose a different color for one map. White ruler segments stay white.
+The preview dropdown also offers the seven MATLAB gem colors (R2025a onward).
+The frame extends 25 m outward from G3 with rounded outer corners.
 Hiding G3 leaves the frame visible. Print at actual size.
 
 The preview slider moves vertical guides G4 and G5 together inside G2, keeping
 them 1,000 m apart. The readout measures from the left edge of G2. The pair
 starts centred and keeps its relative position when you change courses.
+G6 and G7 connect G4 to G5 horizontally. Their independent sliders show
+distances from the top of G2 and adjust to keep both ends inside its rounded corner.
+The guides can meet, but G7 always stays at or below G6.
+The 1 km ruler runs from G4 to G5 with its bottom on G7. It remains visible
+when the guides are hidden. Slider adjustments affect the browser preview only.
 
 # Separate GeoJSON prototype
 Use Node.js 22 or newer. No packages to install.

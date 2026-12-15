@@ -1,10 +1,12 @@
 import { createServer } from 'node:http'
-import { mkdirSync, readFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { exportMap } from '../../map_generators/BoulderForestGenerator1/map_generation/exportMap.js'
 import { exportCourse } from '../../course_setters/CourseSetter1/exportCourse.mjs'
 import { get_course_map } from './get_course_map.mjs'
 
+// TODO: Set regenerateMap back to true after layout development.
+const regenerateMap = false
 const dir = join(import.meta.dirname, 'tmp_dir')
 mkdirSync(dir, {recursive:true})
 const paths = ['boulders.csv','boulders_metadata.json','course_points.csv','course_points_metadata.json'].map(name => join(dir,name))
@@ -15,24 +17,30 @@ function validSeed(value) {
   return seed
 }
 
-function currentMapId() {
-  return JSON.parse(readFileSync(paths[1],'utf8')).map_id
+function savedMap() {
+  if (!existsSync(paths[0]) || !existsSync(paths[1]))
+    throw Error('Missing saved boulders in tmp_dir. Set regenerateMap to true in test_get_course_map.mjs and restart.')
+  const map = JSON.parse(readFileSync(paths[1],'utf8'))
+  return {id:map.map_id,seed:map.generation.seed}
 }
 
 function generateMap(seed) {
+  if (!regenerateMap) throw Error('Map generation is temporarily disabled.')
   exportMap(seed, paths[0], paths[1])
-  return currentMapId()
+  return savedMap().id
 }
 
 function generateCourse(seed, mapId) {
-  if (!mapId || currentMapId() !== mapId) throw Error('The saved map changed. Generate the map again.')
+  if (!mapId || savedMap().id !== mapId) throw Error('The saved map changed. Refresh the preview.')
   exportCourse(seed, ...paths)
   return get_course_map(...paths, {preview:true}).svg
 }
 
 if (process.argv.length > 2) {
   const courseSeed = validSeed(process.argv[3])
-  generateCourse(courseSeed, generateMap(validSeed(process.argv[2])))
+  const mapId = regenerateMap ? generateMap(validSeed(process.argv[2])) : savedMap().id
+  if (!regenerateMap) console.log('Reusing saved map',mapId,'and ignoring the map seed.')
+  generateCourse(courseSeed, mapId)
   console.log('Generated course map in memory.')
 } else {
   const origin = 'http://127.0.0.1:4175'
@@ -43,11 +51,15 @@ if (process.argv.length > 2) {
       res.setHeader('Content-Type','text/html')
       return res.end(readFileSync(new URL('./test_get_course_map.html',import.meta.url)))
     }
-    if (req.method !== 'POST' || !['/generate-map','/generate-course'].includes(url.pathname) || req.headers.origin !== origin) {
-      res.writeHead(404).end()
-      return
-    }
     try {
+      if (req.method === 'GET' && url.pathname === '/preview-map') {
+        const map = regenerateMap ? null : savedMap()
+        return res.writeHead(200,{'Content-Type':'application/json'}).end(JSON.stringify(map))
+      }
+      if (req.method !== 'POST' || !['/generate-map','/generate-course'].includes(url.pathname) || req.headers.origin !== origin) {
+        res.writeHead(404).end()
+        return
+      }
       const seed = validSeed(url.searchParams.get('seed'))
       if (url.pathname === '/generate-map') {
         const mapId = generateMap(seed)

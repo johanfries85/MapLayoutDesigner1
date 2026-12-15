@@ -62,7 +62,8 @@ test('four exported files use the same transform and map ID', t => {
     const outside = `cx="${width/2-250}" cy="${height/2}"`
     assert.ok(!svg.includes(outside))
     const preview = get_course_map(...files,{preview:true}).svg
-    const frame = `<rect id="frame" x="6.25" y="6.25" width="${width-12.5}" height="${height-12.5}" fill="none" stroke="#f08080" stroke-width="2.5" stroke-linejoin="round"/>`
+    const frame = `<rect id="frame" x="6.25" y="6.25" width="${width-12.5}" height="${height-12.5}" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round"/>`
+    assert.ok(svg.includes('color="#dd5400"'))
     assert.ok(svg.includes(frame))
     assert.ok(preview.includes(frame))
     assert.ok(preview.includes(outside))
@@ -96,10 +97,32 @@ test('four exported files use the same transform and map ID', t => {
   assert.match(pair,/clip-path="url\(#g2-clip\)" data-travel="110"/)
   assert.match(pair,/id="G4" transform="translate\(55 0\)">\s*<line x1="0" x2="0"/)
   assert.match(pair,/id="G5" transform="translate\(55 0\)">\s*<line x1="100" x2="100"/)
+  assert.match(pair,/id="G6" transform="translate\(55 49.5\)">\s*<line x1="0" x2="100" y1="0" y2="0"/)
+  assert.match(pair,/id="G7" transform="translate\(55 99\)">\s*<line x1="0" x2="100" y1="0" y2="0"/)
+  for (const svg of [pair,renderInfo(rect)]) {
+    const ruler = svg.split('<g id="ruler"')[1].split('</g></g>')[0]
+    assert.ok(ruler.startsWith(' transform="translate(55 99)"'))
+    const segments = [...ruler.matchAll(/<rect x="([^"]+)" y="-6.5" width="10" height="1.9" fill="([^"]+)"/g)]
+    assert.equal(segments.length,10)
+    segments.forEach(([,x,color],i)=>{
+      assert.equal(Number(x),i*10)
+      assert.equal(color,i%2 ? 'white' : 'currentColor')
+    })
+    const labels = [...ruler.matchAll(/<text [^>]*>([^<]+)<\/text>/g)]
+    assert.deepEqual(labels.map(match=>match[1]),['0','100','200','300','400','500 m','1 km'])
+    assert.equal(ruler.match(/ V-3.1"/g).length,11)
+    assert.ok(ruler.includes('<text x="50" y="0">500 m</text>'))
+    assert.ok(ruler.includes('<text x="100" y="0">1 km</text>'))
+  }
+  assert.doesNotMatch(renderInfo(rect), /horizontal-guides/)
+  const custom = get_course_map(...files,{mapLayoutColor:'#335577'})
+  assert.equal(custom.metaData.map_layout_color,'#335577')
+  assert.equal(custom.svg,renderInfo(rect).replaceAll('#dd5400','#335577'))
+  assert.throws(()=>get_course_map(...files,{mapLayoutColor:'invalid'}),/mapLayoutColor/)
   renderInfo({...rect,right:-1100})
   assert.match(get_course_map(...files,{preview:true}).svg,/data-travel="0"/)
   renderInfo({...rect,right:-1101})
-  assert.doesNotMatch(get_course_map(...files,{preview:true}).svg,/vertical-guides/)
+  assert.doesNotMatch(get_course_map(...files,{preview:true}).svg,/vertical-guides|horizontal-guides|id="ruler"/)
   renderInfo(rect)
   assert.match(get_course_map(...files,{preview:true}).svg,
     /id="map-information-label" x="105" y="148.5"[^>]*>G2<\/text>/)
