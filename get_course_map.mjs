@@ -56,25 +56,48 @@ function guideLabels(info, project, width, height, inset) {
   return a3 + label('map-information','G2',x,y,'#b26200')
 }
 
+// Only paper-aligned sides move. The reservation still controls G2 and boulder exclusion.
+function layoutArea(reserved,halfWidth,halfHeight,margin) {
+  if (!reserved) return null
+  const area = {
+    left: reserved.left === -halfWidth ? -halfWidth+margin : reserved.left,
+    right: reserved.right === halfWidth ? halfWidth-margin : reserved.right,
+    top: reserved.top === halfHeight ? halfHeight-margin : reserved.top,
+    bottom: reserved.bottom === -halfHeight ? -halfHeight+margin : reserved.bottom
+  }
+  if (area.left >= area.right || area.bottom >= area.top) return null
+  const corner = reserved.roundedCorner
+  if (corner) {
+    area.roundedCorner = {
+      x: corner.x === reserved.left ? area.left : area.right,
+      y: corner.y === reserved.top ? area.top : area.bottom,
+      radius: Math.min(corner.radius,area.right-area.left,area.top-area.bottom)
+    }
+  }
+  return area
+}
+
 function informationLayout(info,project,metresPerMm) {
-  if (!info || info.right-info.left < 1000) return null
+  if (!info) return null
   const [left,top] = project([info.left,info.top])
   const [right,bottom] = project([info.right,info.bottom])
   const spacing = 1000/metresPerMm
-  const travel = round(right-left-spacing)
-  const middle = (top+bottom)/2
+  const layoutWidth = info.right - info.left
+  const outerMetres = Math.max(0, Math.min(130, (layoutWidth - 1000) / 2))
+  const outer = outerMetres/metresPerMm
+  const g8 = left+outer, g9 = right-outer
   const corner = info.roundedCorner
   const radius = corner ? round(Math.min(corner.radius/metresPerMm,right-left,bottom-top)) : 0
-  const cut = radius-Math.sqrt(Math.max(0,radius**2-Math.max(0,radius-travel/2)**2))
+  const cut = radius-Math.sqrt(Math.max(0,radius**2-Math.max(0,radius-outer)**2))
   const start = top + (corner?.y===info.top ? cut : 0)
   const end = bottom - (corner?.y===info.bottom ? cut : 0)
-  const heights = [1,2].map(n=>start+(end-start)*n/3)
-  return {left,right,top,bottom,spacing,travel,middle,corner,radius,heights}
+  const heights = [1,2].map(n=>round(start+(end-start)*n/3))
+  return {left,right,top,bottom,spacing,outerMetres,g8,g9,corner,radius,heights,start,end}
 }
 
 let titleFont
-function drawTitle({left,right,travel,spacing,heights},seed) {
-  if (!Number.isSafeInteger(seed)) return ''
+function measureTitle({g8,g9},seed,metresPerMm) {
+  if (!Number.isSafeInteger(seed)) return null
   if (!titleFont) {
     const segoe = join(process.env.WINDIR || 'C:/Windows','Fonts','segoeuib.ttf')
     titleFont = opentype.loadSync(existsSync(segoe) ? segoe :
@@ -82,60 +105,95 @@ function drawTitle({left,right,travel,spacing,heights},seed) {
   }
   const title = 'Boulder Forest '+seed
   const path = titleFont.getPath(title,0,0,100)
-  const {x1,x2,y2} = path.getBoundingBox()
-  const x = left+travel/2
-  const width = right-2*x
-  const scale = (width > 0 ? width : spacing)/(x2-x1)
+  const {x1,x2,y1,y2} = path.getBoundingBox()
+  const maxWidth = 1250/metresPerMm
+  const scale = Math.min(maxWidth,g9-g8)/(x2-x1)
+  const bTop = titleFont.getPath('B',0,0,100).getBoundingBox().y1
+  return {title,path,x1,x2,y2,inkHeight:y2-y1,bHeight:y2-bTop,maxWidth,scale}
+}
+
+function drawTitle({contentX:x,heights},metrics,alignTop,alignRight) {
+  const {title,path,x1,x2,y2,inkHeight,maxWidth,scale} = metrics
   // Anchor the visible ink, including the overshoot below the font baseline.
-  return `<g id="map-title" fill="currentColor" data-ink-width="${x2-x1}" transform="translate(${x} ${heights[0]}) scale(${scale})">
+  return `<g id="map-title" fill="currentColor" data-max-width="${maxWidth}" data-ink-height="${inkHeight}" data-align-right="${alignRight}" data-align-top="${alignTop}" data-ink-width="${x2-x1}" transform="translate(${x} ${heights[0]}) scale(${scale})">
 <title>${title}</title>
 <path transform="translate(${-x1} ${-y2})" d="${path.toPathData(5)}"/>
 </g>`
 }
 
-function drawRuler({left,spacing,travel,heights}) {
+const barTop = 6.5
+const barHeight = 1.9
+const rulerStroke = 0.32
+const barBottom = round(barTop-barHeight)
+
+function drawNorthArrow({contentX,spacing,heights},metrics,metresPerMm,centerX) {
+  // Leg 13's visible bounds are x=11..147, y=20..285. The N starts at y=109.
+  const symbolHeight = 285-20
+  const alignRight = contentX + spacing/2 < centerX
+  const symbolWidth = 147-11
+  const rightGap = 75/metresPerMm
+  const anchor = alignRight ? 147 : 11
+  const barOffset = -barBottom+rulerStroke/2
+  const nOffset = 210/metresPerMm+barOffset
+  const scale = (heights[1]+barOffset-heights[0]+metrics.bHeight*metrics.scale)/symbolHeight
+  const titleWidth = (metrics.x2-metrics.x1)*metrics.scale
+  const edge = alignRight ? Math.min(titleWidth,spacing+rightGap+symbolWidth*scale) : 0
+  return `<g id="north-arrow" fill="currentColor" role="img" aria-label="North arrow"
+ data-center-x="${centerX}" data-spacing="${spacing}" data-n-offset="${nOffset}" data-bar-offset="${barOffset}"
+ data-b-height="${metrics.bHeight}" data-symbol-height="${symbolHeight}" data-symbol-width="${symbolWidth}" data-right-gap="${rightGap}"
+ transform="translate(${contentX+edge} ${heights[1]+nOffset}) scale(${scale})">
+<g transform="translate(${-anchor} -109)">
+<path d="M78 20 145 100H94V285H66V100H11Z"/>
+<path d="M11 109 121 203V111H147V257L38 166V255H11Z"/>
+</g></g>`
+}
+
+function drawRuler({contentX,spacing,heights,guideGap}) {
   const step = spacing/10
   const segments = [], marks = []
   for (let i=0;i<=10;i++) {
     const x = i*step
-    if (i<10) segments.push(`<rect x="${x}" y="-6.5" width="${step}" height="1.9" fill="${i%2 ? 'white' : 'currentColor'}"/>`)
-    marks.push(`<path d="M${x} -6.5 V-3.1" stroke="currentColor" stroke-width=".32"/>`)
+    if (i<10) segments.push(`<rect x="${x}" y="-${barTop}" width="${step}" height="${barHeight}" fill="${i%2 ? 'white' : 'currentColor'}"/>`)
+    marks.push(`<path d="M${x} -${barTop} V-3.1" stroke="currentColor" stroke-width="${rulerStroke}"/>`)
     if (i<=5 || i===10) {
       const label = i===10 ? '1 km' : i===5 ? '500 m' : i*100
       marks.push(`<text x="${x}" y="0">${label}</text>`)
     }
   }
-  return `<g id="ruler" transform="translate(${travel/2} ${heights[1]})">
-<g transform="translate(${left} 0)" fill="currentColor" font-size="2.9" font-weight="bold" text-anchor="middle">
+  return `<g id="ruler" transform="translate(${contentX} ${heights[1]})" data-guide-gap="${guideGap}">
+<g fill="currentColor" font-size="2.9" font-weight="bold" text-anchor="middle">
 ${segments.join('\n')}
-<path d="M0 -6.5 H${spacing} M0 -4.6 H${spacing}" stroke="currentColor" stroke-width=".32"/>
+<path d="M0 -${barTop} H${spacing} M0 -${barBottom} H${spacing}" stroke="currentColor" stroke-width="${rulerStroke}"/>
 ${marks.join('\n')}
 </g></g>`
 }
 
-function adjustableGuides(info,project,metresPerMm,layout) {
-  const {left,top,bottom,spacing,travel,middle,corner,radius,heights} = layout
-  const guides = ['G4','G5'].map((id,i)=>{
-    const x = left+i*spacing
-    const color = i ? '#983878' : '#4056bc'
-    return `<g id="${id}" transform="translate(${travel/2} 0)">
-<line x1="${x}" x2="${x}" y1="${top}" y2="${bottom}" stroke="${color}" stroke-width=".8"/>
-<text x="${x+(i ? -3 : 3)}" y="${middle}" text-anchor="${i ? 'end' : 'start'}" fill="${color}" font-size="11" font-weight="bold" stroke="white" stroke-width="3" paint-order="stroke">${id}</text>
+function segmentGuides(area,project,metresPerMm,layout) {
+  const {left,right,top,bottom,outerMetres,g8,g9} = layout
+  const lines = ['G8','G9'].map((id,i)=>{
+    const color = i ? '#7941a5' : '#006e87'
+    const x = i ? g9 : g8
+    return `<g id="${id}" transform="translate(${x} 0)">
+<line x1="0" x2="0" y1="${top}" y2="${bottom}" stroke="${color}" stroke-width=".8" stroke-dasharray="3 1.5"/>
+<text x="${i ? -3 : 3}" y="${top+(bottom-top)*.75}" text-anchor="${i ? 'end' : 'start'}" fill="${color}" font-size="11" font-weight="bold" stroke="white" stroke-width="3" paint-order="stroke">${id}</text>
 </g>`
   })
+  return `<defs><clipPath id="layout-clip"><path d="${informationPath(area,project,metresPerMm)}"/></clipPath></defs>
+<g id="segment-guides" clip-path="url(#layout-clip)" data-left="${left}" data-right="${right}" data-metres-per-mm="${metresPerMm}" data-default-width="${outerMetres}">
+${lines.join('\n')}
+</g>`
+}
+
+function horizontalGuides(info,{g8,g9,corner,radius,heights}) {
   const horizontal = ['G6','G7'].map((id,i)=>{
     const color = i ? '#b53521' : '#00796b'
     const y = heights[i]
-    return `<g id="${id}" transform="translate(${travel/2} ${y})">
-<line x1="${left}" x2="${left+spacing}" y1="0" y2="0" stroke="${color}" stroke-width=".8"/>
-<text x="${left+spacing*(i ? .65 : .35)}" y="0" dominant-baseline="central" text-anchor="middle" fill="${color}" font-size="11" font-weight="bold" stroke="white" stroke-width="3" paint-order="stroke">${id}</text>
+    return `<g id="${id}" transform="translate(${g8} ${y})">
+<line x1="0" x2="${round(g9-g8)}" y1="0" y2="0" stroke="${color}" stroke-width=".8"/>
+<text x="${(g9-g8)*(i ? .65 : .35)}" y="0" dominant-baseline="central" text-anchor="middle" fill="${color}" font-size="11" font-weight="bold" stroke="white" stroke-width="3" paint-order="stroke">${id}</text>
 </g>`
   })
-  return `<defs><clipPath id="g2-clip"><path d="${informationPath(info,project,metresPerMm)}"/></clipPath></defs>
-<g id="vertical-guides" clip-path="url(#g2-clip)" data-travel="${travel}" data-metres-per-mm="${metresPerMm}">
-${guides.join('\n')}
-</g>
-<g id="horizontal-guides" clip-path="url(#g2-clip)" data-radius="${radius}" data-right="${corner?.x===info.right}" data-top="${corner?.y===info.top}">
+  return `<g id="horizontal-guides" clip-path="url(#layout-clip)" data-radius="${radius}" data-top="${corner?.y===info.top}">
 ${horizontal.join('\n')}
 </g>`
 }
@@ -167,7 +225,9 @@ function insideInformation(x,y,rect) {
   return dx*dx + dy*dy <= r*r
 }
 
-export function get_course_map(mapPath, mapMetadataPath, coursePath, courseMetadataPath, {preview=false,mapLayoutColor='#dd5400'} = {}) {
+export function get_course_map(mapPath, mapMetadataPath, coursePath, courseMetadataPath, {preview=false,mapLayoutColor='#dd5400',marginMetres=42} = {}) {
+  if (!Number.isFinite(marginMetres) || marginMetres < 25 || marginMetres >= 1485)
+    throw Error('The margin must fit the 25 m frame and leave space inside G3.')
   if (typeof mapLayoutColor !== 'string' || !/^#[0-9a-f]{6}$/i.test(mapLayoutColor))
     throw Error('Expected mapLayoutColor in #RRGGBB format')
   const map = JSON.parse(readFileSync(mapMetadataPath, 'utf8'))
@@ -180,7 +240,7 @@ export function get_course_map(mapPath, mapMetadataPath, coursePath, courseMetad
   if (route.length < 2) throw Error('Expected at least two course points')
   const scale = 10000
   const metresPerMm = scale / 1000
-  const inset = 75 / metresPerMm
+  const inset = marginMetres / metresPerMm
   const frameWidth = 25 / metresPerMm
   // SVG centres the stroke on its path. Keep its inner edge exactly on G3.
   const frameInset = inset - frameWidth/2
@@ -190,9 +250,32 @@ export function get_course_map(mapPath, mapMetadataPath, coursePath, courseMetad
   ]
   const points = route.map(project)
   const info = course.selectedMapInformationRectangle
-  const layout = informationLayout(info,project,metresPerMm)
-  const title = layout ? drawTitle(layout,map.generation?.seed) : ''
-  const guides = preview && layout ? adjustableGuides(info,project,metresPerMm,layout) : ''
+  const area = layoutArea(info,width*metresPerMm/2,height*metresPerMm/2,marginMetres)
+  const layout = informationLayout(area,project,metresPerMm)
+  const metrics = layout && measureTitle(layout,map.generation?.seed,metresPerMm)
+  const alignTop = info?.top === height*metresPerMm/2
+  const halfWidth = width*metresPerMm/2
+  const alignRight = info?.right === halfWidth && info.left > -halfWidth
+  if (metrics && alignTop) {
+    const bottom = inset + layout.outerMetres/metresPerMm + metrics.inkHeight*metrics.scale
+    layout.heights[0] = Math.max(layout.start,Math.min(layout.end,bottom))
+    layout.heights[1] = Math.max(layout.heights[0],layout.heights[1])
+  }
+  const hasRuler = layout && area.right-area.left >= 1000
+  if (layout) {
+    layout.contentX = metrics && alignRight ? layout.g9-Math.min(metrics.maxWidth,layout.g9-layout.g8) : layout.g8
+    layout.guideGap = metrics ? 130/metresPerMm + barTop + rulerStroke/2 : 0
+    if (metrics && hasRuler) {
+      layout.heights[0] = Math.max(layout.start,Math.min(layout.heights[0],layout.end-layout.guideGap))
+      layout.heights[1] = layout.heights[0]+layout.guideGap
+    }
+  }
+  const ruler = hasRuler ? drawRuler(layout) : ''
+  const northArrow = hasRuler && metrics
+    ? drawNorthArrow(layout,metrics,metresPerMm,width/2) : ''
+  const title = metrics ? drawTitle(layout,metrics,alignTop,alignRight) : ''
+  const guides = preview && layout ? horizontalGuides(area,layout) : ''
+  const segments = preview && area ? segmentGuides(area,project,metresPerMm,layout) : ''
   const overlay = info
     ? `<path id="map-information" d="${informationPath(info,project,metresPerMm)}" fill="none" stroke="#b26200" stroke-width=".7"/>`
     : ''
@@ -201,8 +284,8 @@ export function get_course_map(mapPath, mapMetadataPath, coursePath, courseMetad
   const visible = [], excluded = []
   for (const [x,y] of boulders) {
     extent = Math.max(extent, Math.abs(x)/metresPerMm, Math.abs(y)/metresPerMm)
-    const insideG3 = Math.abs(x) <= (width/2-inset)*metresPerMm &&
-                     Math.abs(y) <= (height/2-inset)*metresPerMm
+    const insideG3 = Math.abs(x) <= width/2*metresPerMm-marginMetres &&
+                     Math.abs(y) <= height/2*metresPerMm-marginMetres
     const group = insideG3 && !insideInformation(x,y,info) ? visible : excluded
     group.push([x,y])
   }
@@ -217,8 +300,11 @@ export function get_course_map(mapPath, mapMetadataPath, coursePath, courseMetad
     boulder_radius_mm: 0.39, course_points_mm: points,
     preview_mm: {left,top,width:size,height:size},
     map_layout_color: mapLayoutColor,
+    layout_area_m: area,
     frame_mm: {innerInset:inset, width:frameWidth, outerCornerRadius:frameWidth},
-    layers: ['boulders','frame',...(preview ? ['excluded-boulders'] : []),...(info ? ['map-information'] : []),'a3',...(preview ? ['a3-inset'] : []),'course',...(guides ? ['vertical-guides','horizontal-guides'] : []),...(layout ? ['ruler'] : []),...(title ? ['map-title'] : [])]
+    layers: ['boulders','frame',...(preview ? ['excluded-boulders'] : []),...(info ? ['map-information'] : []),'a3',...(preview ? ['a3-inset'] : []),'course',
+      ...(segments ? ['segment-guides'] : []),...(guides ? ['horizontal-guides'] : []),
+      ...(ruler ? ['ruler'] : []),...(title ? ['map-title'] : []),...(northArrow ? ['north-arrow'] : [])]
   }
   const visibleMm = visible.map(project)
   const dots = group => group.map(([x,y]) =>
@@ -253,10 +339,12 @@ ${overlay}
 <rect id="a3" width="${width}" height="${height}" fill="none" stroke="#007b96" stroke-width=".8"/>
 ${preview ? `<rect id="a3-inset" x="${inset}" y="${inset}" width="${width-2*inset}" height="${height-2*inset}" fill="none" stroke="#276c42" stroke-width=".7"/>` : ''}
 <g id="course" fill="none" stroke="#ad126b" stroke-width=".55">${legs.join('')}${symbols.join('')}</g>
+${segments}
 ${guides}
 ${preview ? guideLabels(info,project,width,height,inset) : ''}
-${layout ? drawRuler(layout) : ''}
+${ruler}
 ${title}
+${northArrow}
 </svg>`
   return {svg, metaData}
 }

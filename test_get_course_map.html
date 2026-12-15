@@ -19,21 +19,22 @@ p{text-align:center;min-height:1.5em;margin:12px 0}
 #preview.hide-excluded-boulders #excluded-boulders,
 #preview.hide-a3 :is(#a3,#a3-label),
 #preview.hide-a3-inset :is(#a3-inset,#a3-inset-label),
-#preview.hide-G4 #G4, #preview.hide-G5 #G5,
 #preview.hide-G6 #G6, #preview.hide-G7 #G7,
+#preview.hide-G8 #G8, #preview.hide-G9 #G9,
 #preview.hide-map-information :is(#map-information,#map-information-label){display:none}
 #show-excluded{accent-color:#e02020}
 #show-a3{accent-color:#007b96}
 #show-info{accent-color:#b26200}
-#show-inset{accent-color:#276c42}
-#show-g4,#placement{accent-color:#4056bc}
-#show-g5{accent-color:#983878}
+#show-inset,#margin{accent-color:#276c42}
+#margin{width:min(210px,80vw);padding:0}
 #show-g6,#height6{accent-color:#00796b}
 #show-g7,#height7{accent-color:#b53521}
 .height{display:flex;align-items:center;gap:6px}
 .height input{width:min(190px,42vw);padding:0}
 .height output{min-width:9ch}
-#placement{width:min(300px,80vw);padding:0}
+#show-g8,#outer-width{accent-color:#006e87}
+#show-g9{accent-color:#7941a5}
+#outer-width{width:min(260px,80vw);padding:0}
 output{font-variant-numeric:tabular-nums}
 </style>
 <header>
@@ -73,23 +74,29 @@ output{font-variant-numeric:tabular-nums}
 <label><input id="show-excluded" data-layer="excluded-boulders" type="checkbox" checked> Show excluded boulders in red</label>
 <label><input id="show-a3" data-layer="a3" type="checkbox" checked> G1 – A3 rectangle</label>
 <label><input id="show-info" data-layer="map-information" type="checkbox" checked> G2 – Map information rectangle</label>
-<label><input id="show-inset" data-layer="a3-inset" type="checkbox" checked> G3 – 75 m inside G1</label>
-<label><input id="show-g4" data-layer="G4" type="checkbox" checked> G4 – Left</label>
-<label><input id="show-g5" data-layer="G5" type="checkbox" checked> G5 – Right</label>
+<label><input id="show-inset" data-layer="a3-inset" type="checkbox" checked> G3 – Inner rectangle</label>
 <label><input id="show-g6" data-layer="G6" type="checkbox" checked> G6</label>
 <label><input id="show-g7" data-layer="G7" type="checkbox" checked> G7</label>
+<label><input id="show-g8" data-layer="G8" type="checkbox" checked> G8</label>
+<label><input id="show-g9" data-layer="G9" type="checkbox" checked> G9</label>
 <button type="button" id="hide-all">Hide all</button>
 <button type="button" id="show-all">Show all</button>
+<button type="button" id="restore-defaults" disabled>Restore defaults</button>
 </div>
 <div class="options">
-<label for="placement">G4 and G5 position</label>
-<input id="placement" type="range" min="0" max="1000" value="500" disabled>
-<output for="placement"></output>
+<label for="margin">G1–G3 margin</label>
+<input id="margin" type="range" min="25" max="250" step="1" value="42" disabled>
+<output for="margin">42 m</output>
 </div>
 <div class="options">
-<span>Distance from top of G2</span>
+<span>Distance from top of layout area</span>
 <div class="height"><label for="height6">G6</label><input id="height6" type="range" min="0" max="3000" value="1000" disabled><output for="height6"></output></div>
 <div class="height"><label for="height7">G7</label><input id="height7" type="range" min="0" max="3000" value="2000" disabled><output for="height7"></output></div>
+</div>
+<div class="options">
+<label for="outer-width">G8 and G9 · Outer segment width</label>
+<input id="outer-width" type="range" min="0" max="1499" step="any" disabled>
+<output for="outer-width"></output>
 </div>
 </header>
 <p role="status"></p>
@@ -111,67 +118,126 @@ function updateLayoutColor() {
 }
 layoutColor.onchange = updateLayoutColor
 updateLayoutColor()
-const placement = document.querySelector('#placement')
-const readout = document.querySelector('output')
+const margin = document.querySelector('#margin')
+const marginValue = document.querySelector('output[for="margin"]')
+let renderedSeed, marginTimer, revision = 0
+margin.oninput = () => {
+  marginValue.textContent = margin.value+' m'
+  clearTimeout(marginTimer)
+  const current = ++revision
+  marginTimer = setTimeout(async () => {
+    try {
+      const source = await request('layout',{seed:renderedSeed,mapId:loadedMap.id,margin:margin.value})
+      if (current === revision) displayMap(source,renderedSeed)
+    } catch (error) {
+      if (current === revision) message.textContent = error.message
+    }
+  },100)
+}
 const heights = document.querySelectorAll('.height input')
-function moveGuides() {
-  const pair = preview.querySelector('#vertical-guides')
-  if (!pair) {
-    placement.disabled = true
-    readout.textContent = preview.querySelector('#map-information')
-      ? 'G2 is narrower than 1,000 m.' : 'No G2 available.'
+const outerWidth = document.querySelector('#outer-width')
+const segmentSizes = document.querySelector('output[for="outer-width"]')
+let automaticWidth = true
+let automaticTitleHeight = true
+function moveSegments(activeHeight=0) {
+  const group = preview.querySelector('#segment-guides')
+  outerWidth.disabled = !group
+  if (!group) {
+    segmentSizes.textContent = 'No layout area available.'
     return
   }
-  const travel = Number(pair.dataset.travel)
-  placement.disabled = travel === 0
-  const dx = travel * placement.valueAsNumber / Number(placement.max)
-  for (const guide of pair.children) guide.setAttribute('transform','translate('+dx+' 0)')
-  const metres = dx * Number(pair.dataset.metresPerMm)
-  readout.textContent = 'From G2 left edge: G4 '+metres.toFixed(1)+' m · G5 '+(metres+1000).toFixed(1)+' m'
-
-  // Both ends must reach the vertical guides, even at the rounded corner.
+  const left = Number(group.dataset.left)
+  const right = Number(group.dataset.right)
+  const scale = Number(group.dataset.metresPerMm)
+  const width = automaticWidth ? Number(group.dataset.defaultWidth)/scale : (right-left)*outerWidth.valueAsNumber/3000
+  if (automaticWidth && right>left) outerWidth.value = 3000*width/(right-left)
+  const middle = right-left-2*width
+  for (const [i,guide] of Array.from(group.children).entries()) {
+    const x = i ? right-width : left+width
+    guide.setAttribute('transform','translate('+x+' 0)')
+    const label = guide.querySelector('text')
+    const faceRight = i ? middle < 40 : middle >= 40
+    label.setAttribute('text-anchor',faceRight ? 'start' : 'end')
+    label.setAttribute('x',faceRight ? 3 : -3)
+  }
+  segmentSizes.textContent = (width*scale).toFixed(1)+' m each · Center '+(middle*scale).toFixed(1)+' m'
+  moveGuides(group,left+width,middle,width,scale,activeHeight)
+  outerWidth.setAttribute('aria-valuetext',segmentSizes.textContent)
+}
+outerWidth.oninput = () => {
+  automaticWidth = false
+  moveSegments()
+}
+function moveGuides(group,x,middle,width,scale,activeHeight) {
   const horizontal = preview.querySelector('#horizontal-guides')
-  const {radius,right,top} = horizontal.dataset
+  const {radius,top} = horizontal.dataset
   const r = Number(radius)
-  const edgeDistance = right === 'true' ? travel-dx : dx
-  const offset = Math.max(0,r-edgeDistance)
+  const offset = Math.max(0,r-width)
   const cut = r-Math.sqrt(Math.max(0,r*r-offset*offset))
-  const line = pair.querySelector('line')
+  const line = group.querySelector('line')
   const start = line.y1.baseVal.value
   const end = line.y2.baseVal.value
   const min = start + (top === 'true' ? cut : 0)
   const max = end - (top === 'true' ? 0 : cut)
+  const title = preview.querySelector('#map-title')
+  const titleWidth = title ? Math.min(Number(title.dataset.maxWidth),middle) : 0
+  const factor = title ? titleWidth/Number(title.dataset.inkWidth) : 0
+  const contentX = title?.dataset.alignRight === 'true' ? x+middle-titleWidth : x
+  const ruler = preview.querySelector('#ruler')
+  const gap = Number(ruler?.dataset.guideGap || 0)
+  const positions = Array.from(heights,slider=>min+(max-min)*slider.valueAsNumber/Number(slider.max))
+  if (automaticTitleHeight) {
+    positions[0] = title?.dataset.alignTop === 'true'
+      ? Math.max(min,Math.min(max,start+width+Number(title.dataset.inkHeight)*factor))
+      : min+(max-min)/3
+    positions[1] = Math.max(positions[0],positions[1])
+  }
+  if (gap) {
+    const bottom = activeHeight === 1 ? positions[1]-gap : positions[0]
+    positions[0] = Math.max(min,Math.min(max-gap,bottom))
+    positions[1] = positions[0]+gap
+  }
+  const arrow = preview.querySelector('#north-arrow')
+  if (arrow) {
+    const data = arrow.dataset
+    const barBottom = positions[1]+Number(data.barOffset)
+    const bTop = positions[0]-Number(data.bHeight)*factor
+    const arrowScale = (barBottom-bTop)/Number(data.symbolHeight)
+    const spacing = Number(data.spacing)
+    const alignRight = contentX+spacing/2 < Number(data.centerX)
+    const desiredRight = spacing+Number(data.rightGap)+Number(data.symbolWidth)*arrowScale
+    const arrowX = contentX+(alignRight ? Math.min(titleWidth,desiredRight) : 0)
+    arrow.firstElementChild.setAttribute('transform',alignRight ? 'translate(-147 -109)' : 'translate(-11 -109)')
+    const nTop = positions[1]+Number(data.nOffset)
+    arrow.setAttribute('transform','translate('+arrowX+' '+nTop+') scale('+arrowScale+')')
+  }
   heights.forEach((slider,i)=>{
     slider.disabled = max <= min
-    const y = min + (max-min)*slider.valueAsNumber/Number(slider.max)
+    const y = positions[i]
+    if (max>min) slider.value = (y-min)/(max-min)*Number(slider.max)
     const guide = horizontal.children[i]
-    const transform = 'translate('+dx+' '+y+')'
+    guide.querySelector('line').setAttribute('x2',middle)
+    guide.querySelector('text').setAttribute('x',middle*(i ? .65 : .35))
+    const transform = 'translate('+x+' '+y+')'
     guide.setAttribute('transform',transform)
-    if (guide.id === 'G6') {
-      const title = preview.querySelector('#map-title')
-      if (title) {
-        const left = Number(line.getAttribute('x1'))
-        const spacing = Number(guide.querySelector('line').getAttribute('x2'))-left
-        const x = left+dx
-        const width = left+travel+spacing-2*x
-        const scale = (width > 0 ? width : spacing)/Number(title.dataset.inkWidth)
-        title.setAttribute('transform','translate('+x+' '+y+') scale('+scale+')')
-      }
+    if (guide.id === 'G6' && title) {
+      title.setAttribute('transform','translate('+contentX+' '+y+') scale('+factor+')')
     }
-    if (guide.id === 'G7') preview.querySelector('#ruler').setAttribute('transform',transform)
+    if (guide.id === 'G7') ruler?.setAttribute('transform','translate('+contentX+' '+y+')')
     const labelY = i === 1 ? (y+15 <= end ? y+8 : y-15) : y
     guide.querySelector('text').setAttribute('y',Math.max(start+7,Math.min(end-7,labelY))-y)
-    slider.nextElementSibling.textContent = ((y-start)*Number(pair.dataset.metresPerMm)).toFixed(1)+' m'
+    slider.nextElementSibling.textContent = ((y-start)*scale).toFixed(1)+' m'
   })
 }
-placement.oninput = moveGuides
 for (const slider of heights) {
   slider.oninput = () => {
     const [g6,g7] = heights
-    if (g6.valueAsNumber > g7.valueAsNumber) {
+    const linked = preview.querySelector('#ruler') && preview.querySelector('#map-title')
+    if (slider === g6 || linked) automaticTitleHeight = false
+    if (!linked && g6.valueAsNumber > g7.valueAsNumber) {
       slider.value = slider === g6 ? g7.value : g6.value
     }
-    moveGuides()
+    moveSegments(slider === g7 ? 1 : 0)
   }
 }
 const layers = document.querySelectorAll('[data-layer]')
@@ -187,9 +253,21 @@ function setAllVisible(visible) {
 for (const toggle of layers) toggle.onchange = updateVisibility
 document.querySelector('#hide-all').onclick = () => setAllVisible(false)
 document.querySelector('#show-all').onclick = () => setAllVisible(true)
+const restoreDefaults = document.querySelector('#restore-defaults')
+restoreDefaults.onclick = () => {
+  automaticWidth = true
+  automaticTitleHeight = true
+  for (const slider of heights) slider.value = slider.defaultValue
+  layoutColor.value = [...layoutColor.options].find(option=>option.defaultSelected).value
+  updateLayoutColor()
+  setAllVisible(true)
+  margin.value = margin.defaultValue
+  margin.oninput()
+}
 updateVisibility()
 
 function updateControls() {
+  restoreDefaults.disabled = busy || margin.disabled
   for (const form of [mapForm,courseForm]) {
     const input = form.querySelector('input')
     const disabled = busy || (form === courseForm ? !loadedMap : reuseMap)
@@ -208,16 +286,30 @@ async function request(kind,params) {
   return response.text()
 }
 
+function displayMap(source,seed) {
+  const svg = new DOMParser().parseFromString(source,'image/svg+xml')
+  if (svg.documentElement.localName !== 'svg') throw Error('Invalid preview SVG')
+  preview.replaceChildren(svg.documentElement)
+  renderedSeed = seed
+  updateLayoutColor()
+  moveSegments()
+  message.textContent = 'Previewing map '+loadedMap.seed+' and course '+seed
+}
+
 async function generate(newMap) {
   if (busy) return
+  clearTimeout(marginTimer)
+  revision++
+  margin.disabled = true
+  outerWidth.disabled = true
+  segmentSizes.textContent = ''
+  marginValue.textContent = margin.value+' m'
   const seed = courseSeed.value
   busy = true
-  placement.disabled = true
   for (const slider of heights) {
     slider.disabled = true
     slider.nextElementSibling.textContent = ''
   }
-  readout.textContent = ''
   updateControls()
   try {
     if (newMap) {
@@ -228,13 +320,9 @@ async function generate(newMap) {
       loadedMap = {id,seed:mapSeed.value}
     }
     message.textContent = 'Generating course '+seed+' on map '+loadedMap.seed+'...'
-    const source = await request('course',{seed,mapId:loadedMap.id})
-    const svg = new DOMParser().parseFromString(source,'image/svg+xml')
-    if (svg.documentElement.localName !== 'svg') throw Error('Invalid preview SVG')
-    preview.replaceChildren(svg.documentElement)
-    updateLayoutColor()
-    moveGuides()
-    message.textContent = 'Previewing map '+loadedMap.seed+' and course '+seed
+    const source = await request('course',{seed,mapId:loadedMap.id,margin:margin.value})
+    displayMap(source,seed)
+    margin.disabled = false
   } catch (error) {
     preview.replaceChildren()
     message.textContent = error.message

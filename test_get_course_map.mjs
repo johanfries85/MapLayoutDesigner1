@@ -30,10 +30,16 @@ function generateMap(seed) {
   return savedMap().id
 }
 
-function generateCourse(seed, mapId) {
+function generateCourse(seed, mapId, marginMetres=42, reuseCourse=false) {
   if (!mapId || savedMap().id !== mapId) throw Error('The saved map changed. Refresh the preview.')
-  exportCourse(seed, ...paths)
-  return get_course_map(...paths, {preview:true}).svg
+  if (reuseCourse) {
+    const course = JSON.parse(readFileSync(paths[3],'utf8'))
+    if (course.course_seed !== seed || course.map_id !== mapId)
+      throw Error('The saved course changed. Generate the course again.')
+  } else {
+    exportCourse(seed, ...paths)
+  }
+  return get_course_map(...paths, {preview:true,marginMetres}).svg
 }
 
 if (process.argv.length > 2) {
@@ -56,7 +62,7 @@ if (process.argv.length > 2) {
         const map = regenerateMap ? null : savedMap()
         return res.writeHead(200,{'Content-Type':'application/json'}).end(JSON.stringify(map))
       }
-      if (req.method !== 'POST' || !['/generate-map','/generate-course'].includes(url.pathname) || req.headers.origin !== origin) {
+      if (req.method !== 'POST' || !['/generate-map','/generate-course','/generate-layout'].includes(url.pathname) || req.headers.origin !== origin) {
         res.writeHead(404).end()
         return
       }
@@ -65,7 +71,8 @@ if (process.argv.length > 2) {
         const mapId = generateMap(seed)
         return res.writeHead(200,{'Content-Type':'text/plain'}).end(mapId)
       }
-      const svg = generateCourse(seed,url.searchParams.get('mapId'))
+      const margin = Number(url.searchParams.get('margin') ?? 42)
+      const svg = generateCourse(seed,url.searchParams.get('mapId'),margin,url.pathname === '/generate-layout')
       res.writeHead(200,{'Content-Type':'image/svg+xml'}).end(svg)
     } catch (error) {
       res.writeHead(400,{'Content-Type':'text/plain'}).end(error.message)
