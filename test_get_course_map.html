@@ -17,10 +17,12 @@ p{text-align:center;min-height:1.5em;margin:12px 0}
 #preview svg{display:block;width:100%;height:100%}
 #preview.hide-excluded-boulders #excluded-boulders,
 #preview.hide-a3 :is(#a3,#a3-label),
+#preview.hide-a3-inset :is(#a3-inset,#a3-inset-label),
 #preview.hide-map-information :is(#map-information,#map-information-label){display:none}
 #show-excluded{accent-color:#e02020}
 #show-a3{accent-color:#007b96}
 #show-info{accent-color:#b26200}
+#show-inset{accent-color:#276c42}
 </style>
 <header>
 <strong>Test get_course_map()</strong>
@@ -42,6 +44,7 @@ p{text-align:center;min-height:1.5em;margin:12px 0}
 <label><input id="show-excluded" data-layer="excluded-boulders" type="checkbox" checked> Show excluded boulders in red</label>
 <label><input id="show-a3" data-layer="a3" type="checkbox" checked> G1 – A3 rectangle</label>
 <label><input id="show-info" data-layer="map-information" type="checkbox" checked> G2 – Map information rectangle</label>
+<label><input id="show-inset" data-layer="a3-inset" type="checkbox" checked> G3 – 75 m inside G1</label>
 </div>
 </header>
 <p role="status"></p>

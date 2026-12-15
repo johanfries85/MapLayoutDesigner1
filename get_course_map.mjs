@@ -35,11 +35,12 @@ function controlLabel(route,i,points,visibleMm,boulderRadius,metresPerMm) {
   return `<path aria-label="${i}" transform="translate(${u} ${v})" fill="#ad126b" fill-rule="evenodd" stroke="none" d="${shape.path}"/>`
 }
 
-function guideLabels(info, project, width, height) {
+function guideLabels(info, project, width, height, inset) {
   function label(id,text,x,y,color) {
     return `<text id="${id}-label" x="${round(x)}" y="${round(y)}" fill="${color}" font-size="11" font-weight="bold" text-anchor="middle" dominant-baseline="central" stroke="white" stroke-width="3" paint-order="stroke">${text}</text>`
   }
   const a3 = label('a3','G1',width/2,0,'#007b96')
+    + label('a3-inset','G3',width*0.75,inset,'#276c42')
   if (!info) return a3
   const [left,top] = project([info.left,info.top])
   const [right,bottom] = project([info.right,info.bottom])
@@ -90,6 +91,10 @@ export function get_course_map(mapPath, mapMetadataPath, coursePath, courseMetad
   if (route.length < 2) throw Error('Expected at least two course points')
   const scale = 10000
   const metresPerMm = scale / 1000
+  const inset = 75 / metresPerMm
+  const frameWidth = 25 / metresPerMm
+  // SVG centres the stroke on its path. Keep its inner edge exactly on G3.
+  const frameInset = inset - frameWidth/2
   const [width,height] = course.isPortraitOrientation ? [297,420] : [420,297]
   const project = ([x,y]) => [
     round(width/2 + x/metresPerMm), round(height/2 - y/metresPerMm)
@@ -104,8 +109,9 @@ export function get_course_map(mapPath, mapMetadataPath, coursePath, courseMetad
   const visible = [], excluded = []
   for (const [x,y] of boulders) {
     extent = Math.max(extent, Math.abs(x)/metresPerMm, Math.abs(y)/metresPerMm)
-    const onSheet = Math.abs(x) <= width*metresPerMm/2 && Math.abs(y) <= height*metresPerMm/2
-    const group = onSheet && !insideInformation(x,y,info) ? visible : excluded
+    const insideG3 = Math.abs(x) <= (width/2-inset)*metresPerMm &&
+                     Math.abs(y) <= (height/2-inset)*metresPerMm
+    const group = insideG3 && !insideInformation(x,y,info) ? visible : excluded
     group.push([x,y])
   }
   const half = Math.ceil(extent) + 5
@@ -118,7 +124,8 @@ export function get_course_map(mapPath, mapMetadataPath, coursePath, courseMetad
     axes: 'east right, north up, page origin top left',
     boulder_radius_mm: 0.39, course_points_mm: points,
     preview_mm: {left,top,width:size,height:size},
-    layers: ['boulders',...(preview ? ['excluded-boulders'] : []),...(info ? ['map-information'] : []),'a3','course']
+    frame_mm: {innerInset:inset, width:frameWidth, outerCornerRadius:frameWidth},
+    layers: ['boulders','frame',...(preview ? ['excluded-boulders'] : []),...(info ? ['map-information'] : []),'a3',...(preview ? ['a3-inset'] : []),'course']
   }
   const visibleMm = visible.map(project)
   const dots = group => group.map(([x,y]) =>
@@ -147,11 +154,13 @@ export function get_course_map(mapPath, mapMetadataPath, coursePath, courseMetad
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${size}mm" height="${size}mm" viewBox="${left} ${top} ${size} ${size}" font-family="Arial,sans-serif">
 <rect x="${left}" y="${top}" width="${size}" height="${size}" fill="white"/>
 <g id="boulders" fill="#171c1b">${dots(visibleMm)}</g>
+<rect id="frame" x="${frameInset}" y="${frameInset}" width="${width-2*frameInset}" height="${height-2*frameInset}" fill="none" stroke="#c82030" stroke-width="${frameWidth}" stroke-linejoin="round"/>
 ${preview ? `<g id="excluded-boulders" fill="#e02020">${dots(excluded.map(project))}</g>` : ''}
 ${overlay}
 <rect id="a3" width="${width}" height="${height}" fill="none" stroke="#007b96" stroke-width=".8"/>
+${preview ? `<rect id="a3-inset" x="${inset}" y="${inset}" width="${width-2*inset}" height="${height-2*inset}" fill="none" stroke="#276c42" stroke-width=".7"/>` : ''}
 <g id="course" fill="none" stroke="#ad126b" stroke-width=".55">${legs.join('')}${symbols.join('')}</g>
-${preview ? guideLabels(info,project,width,height) : ''}
+${preview ? guideLabels(info,project,width,height,inset) : ''}
 </svg>`
   return {svg, metaData}
 }

@@ -32,7 +32,7 @@ map_id pair. It returns an SVG string and layout metadata without writing files.
 The A3 sheet is centred on (0, 0) at 1:10,000 with positive y pointing north.
 It covers 2970 by 4200 metres when isPortraitOrientation is true and 4200 by
 2970 metres otherwise. The SVG excludes boulders whose centres fall outside
-the A3 outline or inside the selected map information region, including its
+G3 (75 m inside the A3 outline) or inside the selected map information region, including its
 boundary. The preview checkbox shows or hides those boulders in red without
 regenerating the map. Coordinates remain relative to the sheet. The first
 course point is the start triangle and the last is the double-circle finish.
@@ -43,7 +43,8 @@ translation on a 0.01 m grid that clears all such edges by at least 20 m and
 keeps the ink at least 30 m from its control centre. If no move shorter than
 50 m qualifies, it keeps the initial position. The A3 and map information
 outlines can be toggled independently.
-Print at actual size.
+The red frame extends 25 m outward from G3 with rounded outer corners.
+Hiding G3 leaves the frame visible. Print at actual size.
 
 # Separate GeoJSON prototype
 Use Node.js 22 or newer. No packages to install.

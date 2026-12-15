@@ -44,13 +44,14 @@ test('four exported files use the same transform and map ID', t => {
   const files = ['boulders.csv','boulders_metadata.json','course_points.csv','course_points_metadata.json'].map(n=>join(dir,n))
   const csv = 'x,y\r\n0,0\r\n100,50\r\n'
   const bounds = {shape:'circle',center_x:10,center_y:20,radius:95}
-  writeFileSync(files[0],csv+'-2500,0\r\n')
   writeFileSync(files[1],JSON.stringify({map_id:'a',bounds}))
   writeFileSync(files[2],csv)
   for (const [isPortraitOrientation,width,height,x,y] of [
     [false,420,297,220,143.5],
     [true,297,420,158.5,205]
   ]) {
+    const edge = width*5-75
+    writeFileSync(files[0],csv+`-2500,0\n${edge},0\n${edge+1},0\n0,${height*5-74}\n`)
     writeFileSync(files[3],JSON.stringify({map_id:'a',course_seed:2,isPortraitOrientation}))
     const {svg,metaData} = get_course_map(...files)
     assert.equal(metaData.scale_denominator,10000)
@@ -61,8 +62,20 @@ test('four exported files use the same transform and map ID', t => {
     const outside = `cx="${width/2-250}" cy="${height/2}"`
     assert.ok(!svg.includes(outside))
     const preview = get_course_map(...files,{preview:true}).svg
+    const frame = `<rect id="frame" x="6.25" y="6.25" width="${width-12.5}" height="${height-12.5}" fill="none" stroke="#c82030" stroke-width="2.5" stroke-linejoin="round"/>`
+    assert.ok(svg.includes(frame))
+    assert.ok(preview.includes(frame))
     assert.ok(preview.includes(outside))
+    assert.ok(svg.includes(`cx="${width-7.5}" cy="${height/2}"`))
+    const red = preview.split('id="excluded-boulders"')[1].split('</g>')[0]
+    for (const margin of [`cx="${width-7.4}" cy="${height/2}"`,`cx="${width/2}" cy="7.4"`]) {
+      assert.ok(!svg.includes(margin))
+      assert.ok(red.includes(margin))
+    }
     assert.match(preview, /id="a3-label"[^>]*>G1<\/text>/)
+    assert.ok(preview.includes(`id="a3-inset" x="7.5" y="7.5" width="${width-15}" height="${height-15}" fill="none"`))
+    assert.match(preview, /id="a3-inset-label"[^>]*>G3<\/text>/)
+    assert.doesNotMatch(svg, /a3-inset/)
     assert.doesNotMatch(preview, /id="map-information-label"/)
     assert.ok(svg.includes(`<rect id="a3" width="${width}" height="${height}" fill="none"`))
     assert.ok(svg.includes(`cx="${x}" cy="${y}"`))
