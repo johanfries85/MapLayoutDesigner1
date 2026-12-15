@@ -43,8 +43,12 @@ translation on a 0.01 m grid that clears all such edges by at least 20 m and
 keeps the ink at least 30 m from its control centre. If no move shorter than
 50 m qualifies, it keeps the initial position. The A3 and map information
 outlines can be toggled independently.
-The red frame extends 25 m outward from G3 with rounded outer corners.
+The light red frame extends 25 m outward from G3 with rounded outer corners.
 Hiding G3 leaves the frame visible. Print at actual size.
+
+The preview slider moves vertical guides G4 and G5 together inside G2, keeping
+them 1,000 m apart. The readout measures from the left edge of G2. The pair
+starts centred and keeps its relative position when you change courses.
 
 # Separate GeoJSON prototype
 Use Node.js 22 or newer. No packages to install.

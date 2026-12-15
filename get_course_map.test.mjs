@@ -62,7 +62,7 @@ test('four exported files use the same transform and map ID', t => {
     const outside = `cx="${width/2-250}" cy="${height/2}"`
     assert.ok(!svg.includes(outside))
     const preview = get_course_map(...files,{preview:true}).svg
-    const frame = `<rect id="frame" x="6.25" y="6.25" width="${width-12.5}" height="${height-12.5}" fill="none" stroke="#c82030" stroke-width="2.5" stroke-linejoin="round"/>`
+    const frame = `<rect id="frame" x="6.25" y="6.25" width="${width-12.5}" height="${height-12.5}" fill="none" stroke="#f08080" stroke-width="2.5" stroke-linejoin="round"/>`
     assert.ok(svg.includes(frame))
     assert.ok(preview.includes(frame))
     assert.ok(preview.includes(outside))
@@ -77,6 +77,7 @@ test('four exported files use the same transform and map ID', t => {
     assert.match(preview, /id="a3-inset-label"[^>]*>G3<\/text>/)
     assert.doesNotMatch(svg, /a3-inset/)
     assert.doesNotMatch(preview, /id="map-information-label"/)
+    assert.doesNotMatch(preview, /id="vertical-guides"/)
     assert.ok(svg.includes(`<rect id="a3" width="${width}" height="${height}" fill="none"`))
     assert.ok(svg.includes(`cx="${x}" cy="${y}"`))
     assert.ok(svg.includes(`translate(${x} ${y})`))
@@ -90,6 +91,16 @@ test('four exported files use the same transform and map ID', t => {
   assert.match(renderInfo(rect), /id="map-information" d="M0 0 H210 V148.5 H0 Z" fill="none"/)
   assert.doesNotMatch(renderInfo(rect), /cx="210" cy="148.5"/)
   assert.doesNotMatch(renderInfo(rect), /-label"/)
+  assert.doesNotMatch(renderInfo(rect), /vertical-guides/)
+  const pair = get_course_map(...files,{preview:true}).svg
+  assert.match(pair,/clip-path="url\(#g2-clip\)" data-travel="110"/)
+  assert.match(pair,/id="G4" transform="translate\(55 0\)">\s*<line x1="0" x2="0"/)
+  assert.match(pair,/id="G5" transform="translate\(55 0\)">\s*<line x1="100" x2="100"/)
+  renderInfo({...rect,right:-1100})
+  assert.match(get_course_map(...files,{preview:true}).svg,/data-travel="0"/)
+  renderInfo({...rect,right:-1101})
+  assert.doesNotMatch(get_course_map(...files,{preview:true}).svg,/vertical-guides/)
+  renderInfo(rect)
   assert.match(get_course_map(...files,{preview:true}).svg,
     /id="map-information-label" x="105" y="148.5"[^>]*>G2<\/text>/)
   assert.match(get_course_map(...files,{preview:true}).svg,

@@ -53,6 +53,27 @@ function guideLabels(info, project, width, height, inset) {
   return a3 + label('map-information','G2',x,y,'#b26200')
 }
 
+function verticalGuides(info,project,metresPerMm) {
+  if (!info || info.right-info.left < 1000) return ''
+  const [left,top] = project([info.left,info.top])
+  const [right,bottom] = project([info.right,info.bottom])
+  const spacing = 1000/metresPerMm
+  const travel = round(right-left-spacing)
+  const middle = (top+bottom)/2
+  const guides = ['G4','G5'].map((id,i)=>{
+    const x = left+i*spacing
+    const color = i ? '#983878' : '#4056bc'
+    return `<g id="${id}" transform="translate(${travel/2} 0)">
+<line x1="${x}" x2="${x}" y1="${top}" y2="${bottom}" stroke="${color}" stroke-width=".8"/>
+<text x="${x+(i ? -3 : 3)}" y="${middle}" text-anchor="${i ? 'end' : 'start'}" fill="${color}" font-size="11" font-weight="bold" stroke="white" stroke-width="3" paint-order="stroke">${id}</text>
+</g>`
+  })
+  return `<defs><clipPath id="g2-clip"><path d="${informationPath(info,project,metresPerMm)}"/></clipPath></defs>
+<g id="vertical-guides" clip-path="url(#g2-clip)" data-travel="${travel}" data-metres-per-mm="${metresPerMm}">
+${guides.join('\n')}
+</g>`
+}
+
 function informationPath(rect, project, metresPerMm) {
   const {left,right,top,bottom,roundedCorner: corner} = rect
   const [x0,y0] = project([left,top])
@@ -101,6 +122,7 @@ export function get_course_map(mapPath, mapMetadataPath, coursePath, courseMetad
   ]
   const points = route.map(project)
   const info = course.selectedMapInformationRectangle
+  const vertical = preview ? verticalGuides(info,project,metresPerMm) : ''
   const overlay = info
     ? `<path id="map-information" d="${informationPath(info,project,metresPerMm)}" fill="none" stroke="#b26200" stroke-width=".7"/>`
     : ''
@@ -125,7 +147,7 @@ export function get_course_map(mapPath, mapMetadataPath, coursePath, courseMetad
     boulder_radius_mm: 0.39, course_points_mm: points,
     preview_mm: {left,top,width:size,height:size},
     frame_mm: {innerInset:inset, width:frameWidth, outerCornerRadius:frameWidth},
-    layers: ['boulders','frame',...(preview ? ['excluded-boulders'] : []),...(info ? ['map-information'] : []),'a3',...(preview ? ['a3-inset'] : []),'course']
+    layers: ['boulders','frame',...(preview ? ['excluded-boulders'] : []),...(info ? ['map-information'] : []),'a3',...(preview ? ['a3-inset'] : []),'course',...(vertical ? ['vertical-guides'] : [])]
   }
   const visibleMm = visible.map(project)
   const dots = group => group.map(([x,y]) =>
@@ -154,12 +176,13 @@ export function get_course_map(mapPath, mapMetadataPath, coursePath, courseMetad
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${size}mm" height="${size}mm" viewBox="${left} ${top} ${size} ${size}" font-family="Arial,sans-serif">
 <rect x="${left}" y="${top}" width="${size}" height="${size}" fill="white"/>
 <g id="boulders" fill="#171c1b">${dots(visibleMm)}</g>
-<rect id="frame" x="${frameInset}" y="${frameInset}" width="${width-2*frameInset}" height="${height-2*frameInset}" fill="none" stroke="#c82030" stroke-width="${frameWidth}" stroke-linejoin="round"/>
+<rect id="frame" x="${frameInset}" y="${frameInset}" width="${width-2*frameInset}" height="${height-2*frameInset}" fill="none" stroke="#f08080" stroke-width="${frameWidth}" stroke-linejoin="round"/>
 ${preview ? `<g id="excluded-boulders" fill="#e02020">${dots(excluded.map(project))}</g>` : ''}
 ${overlay}
 <rect id="a3" width="${width}" height="${height}" fill="none" stroke="#007b96" stroke-width=".8"/>
 ${preview ? `<rect id="a3-inset" x="${inset}" y="${inset}" width="${width-2*inset}" height="${height-2*inset}" fill="none" stroke="#276c42" stroke-width=".7"/>` : ''}
 <g id="course" fill="none" stroke="#ad126b" stroke-width=".55">${legs.join('')}${symbols.join('')}</g>
+${vertical}
 ${preview ? guideLabels(info,project,width,height,inset) : ''}
 </svg>`
   return {svg, metaData}
