@@ -1,59 +1,126 @@
 <!doctype html>
 <meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Test get_course_map()</title>
 <style>
+html{scrollbar-gutter:stable}
 body{margin:0;background:#e6eeea;color:#193e37;font:16px system-ui}
-form{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:16px;background:white;padding:16px}
+header{background:white;text-align:center;padding:12px}
+form,.options{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:8px;margin-top:8px}
 input,button{padding:9px;font:inherit;border:1px solid #aec5bc;border-radius:6px}
+input[type=number]{font-size:16px;width:11ch}
 button{color:white;background:#185648;cursor:pointer}
-button:disabled{opacity:.5}
-p{text-align:center}
-#preview svg{display:block;width:min(95%,760px);height:auto;margin:20px auto;box-shadow:0 6px 24px #1232}
+button[type=button]{color:#185648;background:#edf5f2}
+button:disabled{opacity:.5;cursor:default}
+p{text-align:center;min-height:1.5em;margin:12px 0}
+#preview{width:min(95%,760px);aspect-ratio:1;margin:0 auto 20px;background:white;box-shadow:0 6px 24px #1232}
+#preview svg{display:block;width:100%;height:100%}
 #preview.hide-excluded-boulders #excluded-boulders,
-#preview.hide-a3 #a3,
-#preview.hide-map-information #map-information{display:none}
+#preview.hide-a3 :is(#a3,#a3-label),
+#preview.hide-map-information :is(#map-information,#map-information-label){display:none}
 #show-excluded{accent-color:#e02020}
 #show-a3{accent-color:#007b96}
 #show-info{accent-color:#b26200}
 </style>
-<form>
+<header>
 <strong>Test get_course_map()</strong>
+
+<form id="map" aria-label="Map controls">
 <label>Map seed <input name="map" type="number" min="1" max="4294967295" value="1" required></label>
-<label>Course seed <input name="course" type="number" min="1" max="4294967295" value="1" required></label>
-<button>Generate</button>
-<label><input id="show-excluded" data-layer="excluded-boulders" type="checkbox" checked> Show excluded boulders in red</label>
-<label><input id="show-a3" data-layer="a3" type="checkbox" checked> Show A3 outline</label>
-<label><input id="show-info" data-layer="map-information" type="checkbox" checked> Show map information outline</label>
+<button type="button" data-step="-1">Previous map</button>
+<button type="submit">Generate map</button>
+<button type="button" data-step="1">Next map</button>
 </form>
+
+<form id="course" aria-label="Course controls">
+<label>Course seed <input name="course" type="number" min="1" max="4294967295" value="1" required></label>
+<button type="button" data-step="-1">Previous course</button>
+<button type="submit">Generate course</button>
+<button type="button" data-step="1">Next course</button>
+</form>
+<div class="options">
+<label><input id="show-excluded" data-layer="excluded-boulders" type="checkbox" checked> Show excluded boulders in red</label>
+<label><input id="show-a3" data-layer="a3" type="checkbox" checked> G1 – A3 rectangle</label>
+<label><input id="show-info" data-layer="map-information" type="checkbox" checked> G2 – Map information rectangle</label>
+</div>
+</header>
 <p role="status"></p>
 <div id="preview"></div>
 <script type="module">
-const form = document.querySelector('form')
+const mapForm = document.querySelector('#map')
+const courseForm = document.querySelector('#course')
+const mapSeed = mapForm.querySelector('input')
+const courseSeed = courseForm.querySelector('input')
+let loadedMap = null
+let busy = false
 const message = document.querySelector('p')
 const preview = document.querySelector('#preview')
-for (const toggle of form.querySelectorAll('[data-layer]')) {
+for (const toggle of document.querySelectorAll('[data-layer]')) {
   const update = () => preview.classList.toggle('hide-'+toggle.dataset.layer, !toggle.checked)
   toggle.onchange = update
   update()
 }
-form.onsubmit = async event => {
-  event.preventDefault()
-  const query = new URLSearchParams(new FormData(form))
-  form.querySelector('button').disabled = true
-  message.textContent = 'Generating map and course...'
-  preview.replaceChildren()
-  try {
-    const response = await fetch('/generate?'+query,{method:'POST'})
-    if (!response.ok) throw Error(await response.text())
-    const svg = new DOMParser().parseFromString(await response.text(),'image/svg+xml')
-    if (svg.documentElement.localName !== 'svg') throw Error('Invalid preview SVG')
-    preview.replaceChildren(svg.documentElement)
-    message.textContent = 'Previewing map '+query.get('map')+' and course '+query.get('course')
-  } catch (error) {
-    message.textContent = error.message
-  } finally {
-    form.querySelector('button').disabled = false
+
+function updateControls() {
+  for (const form of [mapForm,courseForm]) {
+    const input = form.querySelector('input')
+    const disabled = busy || (form === courseForm && !loadedMap)
+    input.disabled = disabled
+    form.querySelector('[type=submit]').disabled = disabled
+    for (const button of form.querySelectorAll('[data-step]')) {
+      const next = input.valueAsNumber + Number(button.dataset.step)
+      button.disabled = disabled || !input.validity.valid || next < Number(input.min) || next > Number(input.max)
+    }
   }
 }
-form.requestSubmit()
+
+async function request(kind,params) {
+  const response = await fetch('/generate-'+kind+'?'+new URLSearchParams(params),{method:'POST'})
+  if (!response.ok) throw Error(await response.text())
+  return response.text()
+}
+
+async function generate(newMap) {
+  if (busy) return
+  const seed = courseSeed.value
+  busy = true
+  updateControls()
+  try {
+    if (newMap) {
+      loadedMap = null
+      preview.replaceChildren()
+      message.textContent = 'Generating map '+mapSeed.value+'...'
+      const id = await request('map',{seed:mapSeed.value})
+      loadedMap = {id,seed:mapSeed.value}
+    }
+    message.textContent = 'Generating course '+seed+' on map '+loadedMap.seed+'...'
+    const source = await request('course',{seed,mapId:loadedMap.id})
+    const svg = new DOMParser().parseFromString(source,'image/svg+xml')
+    if (svg.documentElement.localName !== 'svg') throw Error('Invalid preview SVG')
+    preview.replaceChildren(svg.documentElement)
+    message.textContent = 'Previewing map '+loadedMap.seed+' and course '+seed
+  } catch (error) {
+    preview.replaceChildren()
+    message.textContent = error.message
+  } finally {
+    busy = false
+    updateControls()
+  }
+}
+
+for (const form of [mapForm,courseForm]) {
+  const input = form.querySelector('input')
+  input.oninput = updateControls
+  for (const button of form.querySelectorAll('[data-step]')) {
+    button.onclick = () => {
+      input.stepUp(Number(button.dataset.step))
+      form.requestSubmit()
+    }
+  }
+  form.onsubmit = event => {
+    event.preventDefault()
+    if (courseSeed.reportValidity()) generate(form === mapForm)
+  }
+}
+mapForm.requestSubmit()
 </script>

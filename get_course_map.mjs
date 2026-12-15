@@ -35,6 +35,23 @@ function controlLabel(route,i,points,visibleMm,boulderRadius,metresPerMm) {
   return `<path aria-label="${i}" transform="translate(${u} ${v})" fill="#ad126b" fill-rule="evenodd" stroke="none" d="${shape.path}"/>`
 }
 
+function guideLabels(info, project, width, height) {
+  function label(id,text,x,y,color) {
+    return `<text id="${id}-label" x="${round(x)}" y="${round(y)}" fill="${color}" font-size="11" font-weight="bold" text-anchor="middle" dominant-baseline="central" stroke="white" stroke-width="3" paint-order="stroke">${text}</text>`
+  }
+  const a3 = label('a3','G1',width/2,0,'#007b96')
+  if (!info) return a3
+  const [left,top] = project([info.left,info.top])
+  const [right,bottom] = project([info.right,info.bottom])
+  // Prefer the longest edge that does not coincide with the paper boundary.
+  const horizontal = top > 0 || bottom < height
+  const vertical = left > 0 || right < width
+  const useHorizontal = horizontal && (!vertical || right-left >= bottom-top)
+  const x = useHorizontal ? (left+right)/2 : left > 0 ? left : right
+  const y = useHorizontal ? (top > 0 ? top : bottom) : (top+bottom)/2
+  return a3 + label('map-information','G2',x,y,'#b26200')
+}
+
 function informationPath(rect, project, metresPerMm) {
   const {left,right,top,bottom,roundedCorner: corner} = rect
   const [x0,y0] = project([left,top])
@@ -134,6 +151,7 @@ ${preview ? `<g id="excluded-boulders" fill="#e02020">${dots(excluded.map(projec
 ${overlay}
 <rect id="a3" width="${width}" height="${height}" fill="none" stroke="#007b96" stroke-width=".8"/>
 <g id="course" fill="none" stroke="#ad126b" stroke-width=".55">${legs.join('')}${symbols.join('')}</g>
+${preview ? guideLabels(info,project,width,height) : ''}
 </svg>`
   return {svg, metaData}
 }

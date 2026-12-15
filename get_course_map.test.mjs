@@ -60,7 +60,10 @@ test('four exported files use the same transform and map ID', t => {
     assert.ok(svg.includes(`viewBox="${width/2-255} ${height/2-255} 510 510"`))
     const outside = `cx="${width/2-250}" cy="${height/2}"`
     assert.ok(!svg.includes(outside))
-    assert.ok(get_course_map(...files,{preview:true}).svg.includes(outside))
+    const preview = get_course_map(...files,{preview:true}).svg
+    assert.ok(preview.includes(outside))
+    assert.match(preview, /id="a3-label"[^>]*>G1<\/text>/)
+    assert.doesNotMatch(preview, /id="map-information-label"/)
     assert.ok(svg.includes(`<rect id="a3" width="${width}" height="${height}" fill="none"`))
     assert.ok(svg.includes(`cx="${x}" cy="${y}"`))
     assert.ok(svg.includes(`translate(${x} ${y})`))
@@ -73,6 +76,9 @@ test('four exported files use the same transform and map ID', t => {
   }
   assert.match(renderInfo(rect), /id="map-information" d="M0 0 H210 V148.5 H0 Z" fill="none"/)
   assert.doesNotMatch(renderInfo(rect), /cx="210" cy="148.5"/)
+  assert.doesNotMatch(renderInfo(rect), /-label"/)
+  assert.match(get_course_map(...files,{preview:true}).svg,
+    /id="map-information-label" x="105" y="148.5"[^>]*>G2<\/text>/)
   assert.match(get_course_map(...files,{preview:true}).svg,
     /id="excluded-boulders" fill="#e02020"><circle cx="210" cy="148.5"/)
   assert.match(renderInfo({...rect,roundedCorner:{x:0,y:0,radius:200}}), /cx="210" cy="148.5"/)

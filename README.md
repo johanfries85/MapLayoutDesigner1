@@ -2,7 +2,9 @@
 
 With Node.js 22 or newer, run npm ci once, then npm run test_get_course_map and open
 http://127.0.0.1:4175. The preview generates automatically on page load and
-refresh. After changing either seed, click Generate to update the preview.
+refresh. Generate map creates new boulders and applies the current course seed.
+Generate course reuses the loaded boulders, even if the map seed field has
+been edited. Previous and Next step the corresponding seed and generate immediately.
 Stop the server with Ctrl+C. For a single run use node test_get_course_map.mjs 1 2.
 Run npm test for independent unit tests.
 
@@ -12,8 +14,9 @@ relative to this repository. Only the script needs the sibling repositories.
 - ../../map_generators/BoulderForestGenerator1/map_generation/exportMap.js
 - ../../course_setters/CourseSetter1/exportCourse.mjs
 
-Each run replaces four inputs in the ignored tmp_dir directory
-(boulders.csv, boulders_metadata.json, course_points.csv and course_points_metadata.json).
+Map generation writes boulders.csv and boulders_metadata.json in the ignored
+tmp_dir directory. Course generation only replaces course_points.csv and
+course_points_metadata.json.
 The test script previews the SVG in the browser without saving the SVG or layout metadata.
 
 ~~~js
