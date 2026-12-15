@@ -1,4 +1,7 @@
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import opentype from 'opentype.js'
 import { numberShape, placeNumber } from './number_placement.mjs'
 
 function readPoints(path) {
@@ -53,7 +56,7 @@ function guideLabels(info, project, width, height, inset) {
   return a3 + label('map-information','G2',x,y,'#b26200')
 }
 
-function rulerLayout(info,project,metresPerMm) {
+function informationLayout(info,project,metresPerMm) {
   if (!info || info.right-info.left < 1000) return null
   const [left,top] = project([info.left,info.top])
   const [right,bottom] = project([info.right,info.bottom])
@@ -66,7 +69,28 @@ function rulerLayout(info,project,metresPerMm) {
   const start = top + (corner?.y===info.top ? cut : 0)
   const end = bottom - (corner?.y===info.bottom ? cut : 0)
   const heights = [1,2].map(n=>start+(end-start)*n/3)
-  return {left,top,bottom,spacing,travel,middle,corner,radius,heights}
+  return {left,right,top,bottom,spacing,travel,middle,corner,radius,heights}
+}
+
+let titleFont
+function drawTitle({left,right,travel,spacing,heights},seed) {
+  if (!Number.isSafeInteger(seed)) return ''
+  if (!titleFont) {
+    const segoe = join(process.env.WINDIR || 'C:/Windows','Fonts','segoeuib.ttf')
+    titleFont = opentype.loadSync(existsSync(segoe) ? segoe :
+      fileURLToPath(import.meta.resolve('@fontsource/arimo/files/arimo-latin-700-normal.woff')))
+  }
+  const title = 'Boulder Forest '+seed
+  const path = titleFont.getPath(title,0,0,100)
+  const {x1,x2,y2} = path.getBoundingBox()
+  const x = left+travel/2
+  const width = right-2*x
+  const scale = (width > 0 ? width : spacing)/(x2-x1)
+  // Anchor the visible ink, including the overshoot below the font baseline.
+  return `<g id="map-title" fill="currentColor" data-ink-width="${x2-x1}" transform="translate(${x} ${heights[0]}) scale(${scale})">
+<title>${title}</title>
+<path transform="translate(${-x1} ${-y2})" d="${path.toPathData(5)}"/>
+</g>`
 }
 
 function drawRuler({left,spacing,travel,heights}) {
@@ -166,7 +190,8 @@ export function get_course_map(mapPath, mapMetadataPath, coursePath, courseMetad
   ]
   const points = route.map(project)
   const info = course.selectedMapInformationRectangle
-  const layout = rulerLayout(info,project,metresPerMm)
+  const layout = informationLayout(info,project,metresPerMm)
+  const title = layout ? drawTitle(layout,map.generation?.seed) : ''
   const guides = preview && layout ? adjustableGuides(info,project,metresPerMm,layout) : ''
   const overlay = info
     ? `<path id="map-information" d="${informationPath(info,project,metresPerMm)}" fill="none" stroke="#b26200" stroke-width=".7"/>`
@@ -193,7 +218,7 @@ export function get_course_map(mapPath, mapMetadataPath, coursePath, courseMetad
     preview_mm: {left,top,width:size,height:size},
     map_layout_color: mapLayoutColor,
     frame_mm: {innerInset:inset, width:frameWidth, outerCornerRadius:frameWidth},
-    layers: ['boulders','frame',...(preview ? ['excluded-boulders'] : []),...(info ? ['map-information'] : []),'a3',...(preview ? ['a3-inset'] : []),'course',...(guides ? ['vertical-guides','horizontal-guides'] : []),...(layout ? ['ruler'] : [])]
+    layers: ['boulders','frame',...(preview ? ['excluded-boulders'] : []),...(info ? ['map-information'] : []),'a3',...(preview ? ['a3-inset'] : []),'course',...(guides ? ['vertical-guides','horizontal-guides'] : []),...(layout ? ['ruler'] : []),...(title ? ['map-title'] : [])]
   }
   const visibleMm = visible.map(project)
   const dots = group => group.map(([x,y]) =>
@@ -231,6 +256,7 @@ ${preview ? `<rect id="a3-inset" x="${inset}" y="${inset}" width="${width-2*inse
 ${guides}
 ${preview ? guideLabels(info,project,width,height,inset) : ''}
 ${layout ? drawRuler(layout) : ''}
+${title}
 </svg>`
   return {svg, metaData}
 }

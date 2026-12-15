@@ -48,7 +48,7 @@ translation on a 0.01 m grid that clears all such edges by at least 20 m and
 keeps the ink at least 30 m from its control centre. If no move shorter than
 50 m qualifies, it keeps the initial position. The A3 and map information
 outlines can be toggled independently.
-The frame and ruler share the Map layout color, orange (`#dd5400`) by default.
+The frame, ruler and title share the Map layout color, orange (`#dd5400`) by default.
 Pass `{mapLayoutColor: '#335577'}` as the fifth argument to `get_course_map` to
 choose a different color for one map. White ruler segments stay white.
 The preview dropdown also offers the seven MATLAB gem colors (R2025a onward).
@@ -63,6 +63,12 @@ distances from the top of G2 and adjust to keep both ends inside its rounded cor
 The guides can meet, but G7 always stays at or below G6.
 The 1 km ruler runs from G4 to G5 with its bottom on G7. It remains visible
 when the guides are hidden. Slider adjustments affect the browser preview only.
+
+The title uses the map generation seed and the Map layout color. It uses
+Segoe UI Bold from Windows when available and Arimo Bold otherwise. Its SVG
+outlines start at G4 and sit on G6. The gap to the right edge of G2 equals
+the gap from the left edge of G1 to G4. When this leaves no positive width,
+the title spans G4 to G5 instead.
 
 # Separate GeoJSON prototype
 Use Node.js 22 or newer. No packages to install.

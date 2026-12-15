@@ -44,7 +44,7 @@ test('four exported files use the same transform and map ID', t => {
   const files = ['boulders.csv','boulders_metadata.json','course_points.csv','course_points_metadata.json'].map(n=>join(dir,n))
   const csv = 'x,y\r\n0,0\r\n100,50\r\n'
   const bounds = {shape:'circle',center_x:10,center_y:20,radius:95}
-  writeFileSync(files[1],JSON.stringify({map_id:'a',bounds}))
+  writeFileSync(files[1],JSON.stringify({map_id:'a',bounds,generation:{seed:127}}))
   writeFileSync(files[2],csv)
   for (const [isPortraitOrientation,width,height,x,y] of [
     [false,420,297,220,143.5],
@@ -100,6 +100,10 @@ test('four exported files use the same transform and map ID', t => {
   assert.match(pair,/id="G6" transform="translate\(55 49.5\)">\s*<line x1="0" x2="100" y1="0" y2="0"/)
   assert.match(pair,/id="G7" transform="translate\(55 99\)">\s*<line x1="0" x2="100" y1="0" y2="0"/)
   for (const svg of [pair,renderInfo(rect)]) {
+    assert.ok(svg.includes('<title>Boulder Forest 127</title>'))
+    const title = svg.match(/id="map-title" fill="currentColor" data-ink-width="([^"]+)" transform="translate\(55 49.5\) scale\(([^)]+)\)"/)
+    assert.ok(title)
+    assert.ok(Math.abs(Number(title[1])*Number(title[2])-100)<1e-6)
     const ruler = svg.split('<g id="ruler"')[1].split('</g></g>')[0]
     assert.ok(ruler.startsWith(' transform="translate(55 99)"'))
     const segments = [...ruler.matchAll(/<rect x="([^"]+)" y="-6.5" width="10" height="1.9" fill="([^"]+)"/g)]

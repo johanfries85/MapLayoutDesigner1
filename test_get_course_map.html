@@ -147,6 +147,17 @@ function moveGuides() {
     const guide = horizontal.children[i]
     const transform = 'translate('+dx+' '+y+')'
     guide.setAttribute('transform',transform)
+    if (guide.id === 'G6') {
+      const title = preview.querySelector('#map-title')
+      if (title) {
+        const left = Number(line.getAttribute('x1'))
+        const spacing = Number(guide.querySelector('line').getAttribute('x2'))-left
+        const x = left+dx
+        const width = left+travel+spacing-2*x
+        const scale = (width > 0 ? width : spacing)/Number(title.dataset.inkWidth)
+        title.setAttribute('transform','translate('+x+' '+y+') scale('+scale+')')
+      }
+    }
     if (guide.id === 'G7') preview.querySelector('#ruler').setAttribute('transform',transform)
     const labelY = i === 1 ? (y+15 <= end ? y+8 : y-15) : y
     guide.querySelector('text').setAttribute('y',Math.max(start+7,Math.min(end-7,labelY))-y)
