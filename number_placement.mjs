@@ -8,6 +8,10 @@ const font = opentype.loadSync(existsSync(arial) ? arial :
   fileURLToPath(import.meta.resolve('@fontsource/arimo/files/arimo-latin-400-normal.woff')))
 const cache = new Map()
 
+export function textWidth(text,size) {
+  return font.getAdvanceWidth(text,size)
+}
+
 // Use the same polygon edges for SVG and distance calculations. Coordinates
 // are integer thousandths of a millimetre (one centimetre on the ground).
 export function numberShape(number, size) {

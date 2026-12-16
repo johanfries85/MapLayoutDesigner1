@@ -97,7 +97,7 @@ output{font-variant-numeric:tabular-nums}
 <p role="status"></p>
 <div id="preview"></div>
 <script type="module">
-import { placeLogo } from './logo_layout.mjs'
+import { placeDetails } from './logo_layout.mjs'
 const mapForm = document.querySelector('#map')
 const courseForm = document.querySelector('#course')
 const mapSeed = mapForm.querySelector('input')
@@ -230,17 +230,22 @@ function positionContent(group,x,middle,width) {
   const rulerX = alignRight ? contentX+titleWidth-spacing : contentX
   ruler?.setAttribute('transform','translate('+rulerX+' '+baseline+')')
   const logo = preview.querySelector('#logo')
-  if (logo) {
+  const credit = preview.querySelector('#credits')
+  if (logo || credit) {
     const stack = title || ruler ? {
       left:Math.min(contentX,rulerX),right:Math.max(contentX+titleWidth,rulerX+spacing),
       baseline:ruler ? baseline : titleBottom
     } : null
-    const box = placeLogo(Number(logo.dataset.ratio),
-      {left:x,right:x+middle,top:min+5,bottom:max-5},stack,arrowBox)
-    logo.setAttribute('visibility',box ? 'visible' : 'hidden')
+    const {logo:box,credit:label} = placeDetails(Number(logo?.dataset.ratio),Number(credit?.dataset.width),credit?.childElementCount,
+      {left:x,right:x+middle,top:min+5,bottom:max-5},stack,arrowBox) ?? {}
+    if (credit) {
+      credit.setAttribute('transform',label ? `translate(${label.x} ${label.y}) scale(${label.scale})` : 'scale(0)')
+      if (!label) placement.textContent += ' · No space for credits'
+    }
+    logo?.setAttribute('visibility',box ? 'visible' : 'hidden')
     if (box) {
       for (const [key,value] of Object.entries(box)) logo.setAttribute(key,value)
-    } else placement.textContent += ' · No space for logo'
+    } else if (logo) placement.textContent += ' · No space for logo'
   }
 }
 const layers = document.querySelectorAll('[data-layer]')

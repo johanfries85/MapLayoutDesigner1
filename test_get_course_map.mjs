@@ -1,5 +1,6 @@
 import { createServer } from 'node:http'
-import { existsSync, mkdirSync, readFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { execFileSync } from 'node:child_process'
 import { join } from 'node:path'
 import { exportMap } from '../../map_generators/BoulderForestGenerator1/map_generation/exportMap.js'
 import { exportCourse } from '../../course_setters/CourseSetter1/exportCourse.mjs'
@@ -9,6 +10,15 @@ import { get_course_map } from './get_course_map.mjs'
 const regenerateMap = false
 const dir = join(import.meta.dirname, 'tmp_dir')
 const logoPath = join(dir,'lostandfound_logo.png')
+// Capture the revision when the exporter module is loaded, even if HEAD changes later.
+const setterDir = new URL('../../course_setters/CourseSetter1/',import.meta.url)
+let setterHash = null
+try {
+  setterHash = execFileSync('git',['rev-parse','--verify','HEAD'],
+    {cwd:setterDir,encoding:'utf8',stdio:['ignore','pipe','ignore']}).trim()
+} catch {
+  console.warn('CourseSetter1 revision unavailable. Course credit may be omitted.')
+}
 mkdirSync(dir, {recursive:true})
 const paths = ['boulders.csv','boulders_metadata.json','course_points.csv','course_points_metadata.json'].map(name => join(dir,name))
 
@@ -38,7 +48,12 @@ function generateCourse(seed, mapId, marginMetres=42, reuseCourse=false) {
     if (course.course_seed !== seed || course.map_id !== mapId)
       throw Error('The saved course changed. Generate the course again.')
   } else {
-    exportCourse(seed, ...paths)
+    const {metaData} = exportCourse(seed, ...paths)
+    if (!metaData.generation?.git_commit_hash && setterHash) {
+      metaData.generation = {generator:'CourseSetter1',seed,...metaData.generation,
+        git_commit_hash:metaData.git_commit_hash ?? setterHash}
+      writeFileSync(paths[3],JSON.stringify(metaData,null,2)+'\n')
+    }
   }
   return get_course_map(...paths, existsSync(logoPath) ? logoPath : undefined, {preview:true,marginMetres}).svg
 }

@@ -42,6 +42,16 @@ The logo fits below the ruler or beside the layout objects. Its position and
 size in page millimetres are in `metaData.logo_mm`, or null if absent or
 there is no room. Changing the preview arrangement repositions the logo.
 
+The map, course and layout credits appear beneath the logo or on their own.
+Their colors match the boulders, course and title respectively. Each line
+shows the generator name and first seven characters of its Git revision.
+The map and course lines also show their seeds. The layout metadata stores
+the full revision in `generation.git_commit_hash` when Git is available.
+Restart the preview after committing to pick up a new layout revision.
+The preview records the CourseSetter1 revision
+in the course metadata at generation time if the exporter omits it.
+Missing generation details omit only the affected line.
+
 The function reads x,y CSV coordinates in metres and checks the metadata
 map_id pair. It returns an SVG string and layout metadata without writing files.
 The A3 sheet is centred on (0, 0) at 1:10,000 with positive y pointing north.

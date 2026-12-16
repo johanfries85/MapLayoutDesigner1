@@ -1,14 +1,21 @@
 // All coordinates are in page millimetres. Prefer the largest available
 // space, up to 50 mm wide, with 5 mm clearance from other graphics.
-export function placeLogo(ratio, {left,right,top,bottom}, stack, arrow) {
+export function placeDetails(ratio, creditWidth, rows, {left,right,top,bottom}, stack, arrow) {
   const gap = 5
+  const creditHeight = rows ? 2+3*rows : 0
   let best = null
   function fit(x1,x2,y1,y2,anchorRight,centerY=false) {
-    const width = Math.min(50,x2-x1,(y2-y1)*ratio)
-    if (width <= (best?.width ?? 0)) return
-    const height = width/ratio
-    best = {x:anchorRight ? x2-width : x1,
-      y:centerY ? (y1+y2-height)/2 : y1,width,height}
+    if (x2<=x1 || y2<=y1) return
+    // Keep credits at 6 pt and resize the logo to fit.
+    const scale = creditWidth && creditWidth <= x2-x1 && creditHeight <= y2-y1 ? 1 : 0
+    const width = ratio ? Math.min(50,x2-x1,(y2-y1-creditHeight*scale)*ratio) : 0
+    const height = ratio ? width/ratio : 0
+    const score = scale*50+width
+    if (score <= (best?.score ?? 0)) return
+    const x = w => anchorRight ? x2-w : x1
+    const y = centerY ? (y1+y2-height-creditHeight*scale)/2 : y1
+    best = {score,logo:width>0 ? {x:x(width),y,width,height} : null,
+      credit:scale ? {x:x(creditWidth*scale),y:y+height,scale} : null}
   }
   if (!stack) {
     fit(left,right,top,bottom,false,true)
