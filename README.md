@@ -26,11 +26,21 @@ The test script previews the SVG in the browser without saving the SVG or layout
 
 ~~~js
 import { get_course_map } from './get_course_map.mjs'
+import { resolve } from 'node:path'
 const { svg, metaData } = get_course_map(
   'tmp_dir/boulders.csv', 'tmp_dir/boulders_metadata.json',
-  'tmp_dir/course_points.csv', 'tmp_dir/course_points_metadata.json'
+  'tmp_dir/course_points.csv', 'tmp_dir/course_points_metadata.json',
+  resolve('tmp_dir/lostandfound_logo.png')
 )
 ~~~
+
+The optional fifth argument is the path to a PNG logo. Pass layout options
+as the sixth argument, or as the fifth when omitting the logo. The preview
+automatically uses `tmp_dir/lostandfound_logo.png` when present.
+The SVG embeds the PNG at its original aspect ratio, up to 50 mm wide.
+The logo fits below the ruler or beside the layout objects. Its position and
+size in page millimetres are in `metaData.logo_mm`, or null if absent or
+there is no room. Changing the preview arrangement repositions the logo.
 
 The function reads x,y CSV coordinates in metres and checks the metadata
 map_id pair. It returns an SVG string and layout metadata without writing files.

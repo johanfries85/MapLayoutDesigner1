@@ -139,6 +139,20 @@ test('four exported files use the same transform and map ID', t => {
   assert.doesNotMatch(renderInfo(rect), /-label"/)
   assert.doesNotMatch(renderInfo(rect), /vertical-guides/)
   const pair = get_course_map(...files,{preview:true}).svg
+  assert.doesNotMatch(pair,/id="logo"/)
+  const logoPath = join(dir,'logo.png')
+  const png = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII='
+  writeFileSync(logoPath,Buffer.from(png,'base64'))
+  const branded = get_course_map(...files,logoPath,{preview:true})
+  const logo = branded.metaData.logo_mm
+  assert.ok(branded.metaData.layers.includes('logo'))
+  assert.ok(branded.svg.includes('href="data:image/png;base64,'+png+'"'))
+  assert.match(branded.svg,/id="segment-guides"/)
+  assert.equal(logo.width,logo.height)
+  assert.ok(logo.width > 0 && logo.width <= 50)
+  assert.ok(logo.x >= 4.2 && logo.x+logo.width <= 210)
+  assert.ok(logo.y >= 4.2 && logo.y+logo.height <= 148.5)
+  assert.throws(()=>get_course_map(...files,files[0]),/PNG logo/)
   assert.doesNotMatch(renderInfo(rect), /segment-guides/)
   assert.ok(pair.includes('id="segment-guides" clip-path="url(#layout-clip)"'))
   const dividers = [...pair.matchAll(/id="G[89]" transform="translate\(([\d.]+) 0\)"/g)]

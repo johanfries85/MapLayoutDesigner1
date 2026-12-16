@@ -3,6 +3,7 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import opentype from 'opentype.js'
 import { numberShape, placeNumber } from './number_placement.mjs'
+import { placeLogo } from './logo_layout.mjs'
 
 function readPoints(path) {
   const [header, ...rows] = readFileSync(path, 'utf8').trim().split(/\r?\n/)
@@ -132,7 +133,9 @@ function drawNorthArrow({edgeX,useRightEdge,heights},metrics,metresPerMm) {
   const barOffset = -barBottom+rulerStroke/2
   const nOffset = 210/metresPerMm+barOffset
   const scale = (heights[1]+barOffset-heights[0]+metrics.bHeight*metrics.scale)/symbolHeight
-  return `<g id="north-arrow" fill="currentColor" role="img" aria-label="North arrow"
+  const box = {left:edgeX+(11-anchor)*scale,right:edgeX+(147-anchor)*scale,
+    bottom:heights[1]+nOffset+(285-109)*scale}
+  const svg = `<g id="north-arrow" fill="currentColor" role="img" aria-label="North arrow"
  data-n-offset="${nOffset}" data-bar-offset="${barOffset}"
  data-b-height="${metrics.bHeight}" data-symbol-height="${symbolHeight}"
  transform="translate(${edgeX} ${heights[1]+nOffset}) scale(${scale})">
@@ -140,6 +143,7 @@ function drawNorthArrow({edgeX,useRightEdge,heights},metrics,metresPerMm) {
 <path d="M78 20 145 100H94V285H66V100H11Z"/>
 <path d="M11 109 121 203V111H147V257L38 166V255H11Z"/>
 </g></g>`
+  return {svg,box}
 }
 
 function drawRuler({edgeX,useRightEdge,spacing,heights,baselineGap},centerX) {
@@ -206,7 +210,32 @@ function insideInformation(x,y,rect) {
   return dx*dx + dy*dy <= r*r
 }
 
-export function get_course_map(mapPath, mapMetadataPath, coursePath, courseMetadataPath, {preview=false,mapLayoutColor='#dd5400',marginMetres=42} = {}) {
+function drawLogo(path,layout,metrics,ruler,arrow) {
+  const png = readFileSync(path)
+  if (png.length < 33 || png.toString('hex',0,8) !== '89504e470d0a1a0a' ||
+      png.toString('ascii',12,16) !== 'IHDR' || !png.readUInt32BE(16) || !png.readUInt32BE(20))
+    throw Error('Expected a PNG logo')
+  const ratio = png.readUInt32BE(16)/png.readUInt32BE(20)
+  const {g8,g9,start,end,contentX,heights,edgeX,useRightEdge,spacing} = layout
+  const titleWidth = metrics ? Math.min(metrics.maxWidth,g9-g8) : 0
+  const rulerX = useRightEdge ? edgeX-spacing : edgeX
+  const stack = metrics || ruler ? {
+    left:ruler ? Math.min(contentX,rulerX) : contentX,
+    right:Math.max(contentX+titleWidth,ruler ? rulerX+spacing : contentX),
+    baseline:heights[ruler ? 1 : 0]
+  } : null
+  const box = placeLogo(ratio,{left:g8,right:g9,top:start+5,bottom:end-5},stack,arrow)
+  const {x,y,width,height} = box ?? {x:0,y:0,width:0,height:0}
+  return {box,svg:`<image id="logo" aria-label="Logo" data-ratio="${ratio}" x="${x}" y="${y}" width="${width}" height="${height}" href="data:image/png;base64,${png.toString('base64')}"/>`}
+}
+
+export function get_course_map(mapPath, mapMetadataPath, coursePath, courseMetadataPath, logoPath, options = {}) {
+  // Support existing callers that pass options as the fifth argument.
+  if (logoPath && typeof logoPath === 'object') {
+    options = logoPath
+    logoPath = undefined
+  }
+  const {preview=false,mapLayoutColor='#dd5400',marginMetres=42} = options
   if (!Number.isFinite(marginMetres) || marginMetres < 25 || marginMetres >= 1485)
     throw Error('The margin must fit the 25 m frame and leave space inside G3.')
   if (typeof mapLayoutColor !== 'string' || !/^#[0-9a-f]{6}$/i.test(mapLayoutColor))
@@ -256,7 +285,8 @@ export function get_course_map(mapPath, mapMetadataPath, coursePath, courseMetad
   }
   const ruler = hasRuler ? drawRuler(layout,width/2) : ''
   const northArrow = hasRuler && metrics
-    ? drawNorthArrow(layout,metrics,metresPerMm) : ''
+    ? drawNorthArrow(layout,metrics,metresPerMm) : null
+  const logo = logoPath && layout ? drawLogo(logoPath,layout,metrics,ruler,northArrow?.box) : null
   const title = metrics ? drawTitle(layout,metrics,alignTop,alignRight) : ''
   const segments = preview && area ? segmentGuides(area,project,metresPerMm,layout) : ''
   const overlay = info
@@ -284,10 +314,12 @@ export function get_course_map(mapPath, mapMetadataPath, coursePath, courseMetad
     preview_mm: {left,top,width:size,height:size},
     map_layout_color: mapLayoutColor,
     layout_area_m: area,
+    logo_mm: logo?.box ?? null,
     frame_mm: {innerInset:inset, width:frameWidth, outerCornerRadius:frameWidth},
     layers: ['boulders','frame',...(preview ? ['excluded-boulders'] : []),...(info ? ['map-information'] : []),'a3',...(preview ? ['a3-inset'] : []),'course',
       ...(segments ? ['segment-guides'] : []),
-      ...(ruler ? ['ruler'] : []),...(title ? ['map-title'] : []),...(northArrow ? ['north-arrow'] : [])]
+      ...(ruler ? ['ruler'] : []),...(title ? ['map-title'] : []),...(northArrow ? ['north-arrow'] : []),
+      ...(logo?.box ? ['logo'] : [])]
   }
   const visibleMm = visible.map(project)
   const dots = group => group.map(([x,y]) =>
@@ -331,7 +363,8 @@ ${segments}
 ${preview ? guideLabels(info,project,width,height,inset) : ''}
 ${ruler}
 ${title}
-${northArrow}
+${northArrow?.svg ?? ''}
+${logo?.svg ?? ''}
 </svg>`
   return {svg, metaData}
 }

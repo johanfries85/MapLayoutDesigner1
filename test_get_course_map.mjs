@@ -8,6 +8,7 @@ import { get_course_map } from './get_course_map.mjs'
 // TODO: Set regenerateMap back to true after layout development.
 const regenerateMap = false
 const dir = join(import.meta.dirname, 'tmp_dir')
+const logoPath = join(dir,'lostandfound_logo.png')
 mkdirSync(dir, {recursive:true})
 const paths = ['boulders.csv','boulders_metadata.json','course_points.csv','course_points_metadata.json'].map(name => join(dir,name))
 
@@ -39,7 +40,7 @@ function generateCourse(seed, mapId, marginMetres=42, reuseCourse=false) {
   } else {
     exportCourse(seed, ...paths)
   }
-  return get_course_map(...paths, {preview:true,marginMetres}).svg
+  return get_course_map(...paths, existsSync(logoPath) ? logoPath : undefined, {preview:true,marginMetres}).svg
 }
 
 if (process.argv.length > 2) {
@@ -58,6 +59,10 @@ if (process.argv.length > 2) {
       return res.end(readFileSync(new URL('./test_get_course_map.html',import.meta.url)))
     }
     try {
+      if (req.method === 'GET' && url.pathname === '/logo_layout.mjs') {
+        res.setHeader('Content-Type','text/javascript')
+        return res.end(readFileSync(new URL('./logo_layout.mjs',import.meta.url)))
+      }
       if (req.method === 'GET' && url.pathname === '/preview-map') {
         const map = regenerateMap ? null : savedMap()
         return res.writeHead(200,{'Content-Type':'application/json'}).end(JSON.stringify(map))

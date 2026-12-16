@@ -97,6 +97,7 @@ output{font-variant-numeric:tabular-nums}
 <p role="status"></p>
 <div id="preview"></div>
 <script type="module">
+import { placeLogo } from './logo_layout.mjs'
 const mapForm = document.querySelector('#map')
 const courseForm = document.querySelector('#course')
 const mapSeed = mapForm.querySelector('input')
@@ -190,6 +191,7 @@ function positionContent(group,x,middle,width) {
   const spacing = Number(ruler?.dataset.spacing || 0)
   let alignRight = titleWidth > 0 && contentX+titleWidth/2 < Number(ruler?.dataset.centerX)
   const arrow = preview.querySelector('#north-arrow')
+  let arrowBox
   if (arrow) {
     const data = arrow.dataset
     const barBottom = baseline+Number(data.barOffset)
@@ -207,6 +209,7 @@ function positionContent(group,x,middle,width) {
       const left = total > middle ? x+(middle-total)/2 : anchorRight ? x+middle-total : x
       alignRight = mode === 'right' || left+total/2 < Number(ruler.dataset.centerX)
       const arrowX = alignRight ? left+stackWidth+sideGap : left
+      arrowBox = {left:arrowX,right:arrowX+bounds.width*arrowScale,bottom:barBottom}
       contentX = alignRight ? left+stackWidth-titleWidth : left+total-stackWidth
       symbol.setAttribute('transform',`translate(${-bounds.x} ${-bounds.y})`)
       arrow.setAttribute('transform',`translate(${arrowX} ${bTop}) scale(${arrowScale})`)
@@ -215,6 +218,9 @@ function positionContent(group,x,middle,width) {
     } else {
       const edgeX = contentX+(alignRight ? titleWidth : 0)
       const nTop = baseline+Number(data.nOffset)
+      const arrowLeft = edgeX-(alignRight ? bounds.width*arrowScale : 0)
+      arrowBox = {left:arrowLeft,right:arrowLeft+bounds.width*arrowScale,
+        bottom:nTop+(bounds.y+bounds.height-109)*arrowScale}
       symbol.setAttribute('transform',alignRight ? 'translate(-147 -109)' : 'translate(-11 -109)')
       arrow.setAttribute('transform',`translate(${edgeX} ${nTop}) scale(${arrowScale})`)
       placement.textContent = 'Arrow below'
@@ -223,6 +229,19 @@ function positionContent(group,x,middle,width) {
   title?.setAttribute('transform','translate('+contentX+' '+titleBottom+') scale('+factor+')')
   const rulerX = alignRight ? contentX+titleWidth-spacing : contentX
   ruler?.setAttribute('transform','translate('+rulerX+' '+baseline+')')
+  const logo = preview.querySelector('#logo')
+  if (logo) {
+    const stack = title || ruler ? {
+      left:Math.min(contentX,rulerX),right:Math.max(contentX+titleWidth,rulerX+spacing),
+      baseline:ruler ? baseline : titleBottom
+    } : null
+    const box = placeLogo(Number(logo.dataset.ratio),
+      {left:x,right:x+middle,top:min+5,bottom:max-5},stack,arrowBox)
+    logo.setAttribute('visibility',box ? 'visible' : 'hidden')
+    if (box) {
+      for (const [key,value] of Object.entries(box)) logo.setAttribute(key,value)
+    } else placement.textContent += ' · No space for logo'
+  }
 }
 const layers = document.querySelectorAll('[data-layer]')
 function updateVisibility() {
