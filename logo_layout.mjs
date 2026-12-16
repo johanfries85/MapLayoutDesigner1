@@ -1,68 +1,61 @@
-// All coordinates are in page millimetres. Prefer the largest available
-// space, up to 50 mm wide, with 5 mm clearance from other graphics.
-export function placeDetails(ratio, creditWidth, rows, {left,right,top,bottom}, stack, arrow) {
+// Page millimetres. Keep all components at their intended print size.
+export function placeDetails(ratio, creditWidth, rows, area, stack, arrow, position='auto') {
+  const {left,right,top,bottom,centerX} = area
   const gap = 5
-  const creditHeight = rows ? 2+3*rows : 0
-  let best = null
-  function fit(x1,x2,y1,y2,anchorRight,centerY=false) {
-    if (x2<=x1 || y2<=y1) return
-    const w = x2-x1, h = y2-y1
-    const x = width => anchorRight ? x2-width : x1
-    // Try the explanation beside the logo and credits, beside just the logo,
-    // or stacked above both. Keep the text at its printed size.
-    if (w >= Math.max(gameBox.width,creditWidth || 0) && h >= gameBox.height) {
-      for (const mode of ['columns','row','stack']) {
-        const columns = mode === 'columns'
-        const stacked = mode === 'stack'
-        const available = stacked ? w : w-gameBox.width-3
-        if (columns && available < creditWidth) continue
-        const room = h-creditHeight-(stacked ? gameBox.height+2 : 0)
-        const width = ratio ? Math.min(50,available,room*ratio) : 0
-        if (ratio && width < 10) continue
-        const height = ratio ? width/ratio : 0
-        const block = height+creditHeight
-        const total = columns ? Math.max(gameBox.height,block) :
-          stacked ? gameBox.height+2+block : Math.max(gameBox.height,height)+creditHeight
-        if (total > h || 200+width <= (best?.score ?? 0)) continue
-        const y = centerY ? (y1+y2-total)/2 : y1
-        const side = anchorRight ? x1 : x2-gameBox.width
-        const logoY = stacked ? y+gameBox.height+2 : y
-        best = {score:200+width,
-          info:{x:stacked ? x(gameBox.width) : side,y,...gameBox},
-          logo:ratio ? {x:x(width),y:logoY,width,height} : null,
-          credit:rows ? {x:x(creditWidth),y:columns ? y+height : y+total-creditHeight,scale:1} : null}
+  const logo = ratio ? {width:50,height:50/ratio} : null
+  const info = {width:60,height:14}
+  const credit = rows ? {width:creditWidth,height:2+3*rows} : null
+  const modes = position === 'auto' ? ['row','beside','above'] : [position]
+  let best
+  for (const mode of modes) {
+    // Each column is a left-aligned stack, ordered from the map center out.
+    const columns = (mode === 'row' ? [[logo],[info],[credit]] :
+      mode === 'beside' ? [[logo],[info,credit]] : [[logo,info,credit]])
+      .map(items=>items.filter(Boolean)).filter(items=>items.length)
+    const widths = columns.map(items=>Math.max(...items.map(item=>item.width)))
+    const width = widths.reduce((a,b)=>a+b+gap,-gap)
+    const height = Math.max(...columns.map(items=>items.reduce((h,item,i)=>
+      h+item.height+(i ? item===credit ? 2 : gap : 0),0)))
+    let x = left, y = top
+    if (stack) {
+      const start = Math.min(stack.left,arrow?.left ?? stack.left)
+      const end = Math.max(stack.right,arrow?.right ?? stack.right)
+      const openLeft = start-left > right-end
+      if (Math.max(start-left,right-end) >= width+gap) {
+        x = openLeft ? left : right-width
+      } else {
+        x = openLeft ? right-width : left
+        y = stack.baseline+gap
+        if (arrow && arrow.bottom > stack.baseline) {
+          if (arrow.left-left >= width+gap) x = left
+          else if (right-arrow.right >= width+gap) x = right-width
+          else y = arrow.bottom+gap
+        }
       }
     }
-    // Keep credits at 6 pt and resize the logo to fit.
-    const scale = creditWidth && creditWidth <= x2-x1 && creditHeight <= y2-y1 ? 1 : 0
-    const width = ratio ? Math.min(50,x2-x1,(y2-y1-creditHeight*scale)*ratio) : 0
-    const height = ratio ? width/ratio : 0
-    const score = scale*50+width
-    if (score <= (best?.score ?? 0)) return
-    const y = centerY ? (y1+y2-height-creditHeight*scale)/2 : y1
-    best = {score,logo:width>0 ? {x:x(width),y,width,height} : null,
-      credit:scale ? {x:x(creditWidth*scale),y:y+height,scale} : null}
+    const excess = Math.max(0,width-(right-left),y+height-bottom)
+    const score = excess*1000+Math.max(width/(right-left),height/Math.max(1,bottom-y))
+    if (best && best.score <= score) continue
+    const mirror = logo && x+width/2 < centerX
+    let offset = 0
+    const result = {mode,score,overflow:excess>0,info:null,logo:null,credit:null}
+    columns.forEach((items,i)=>{
+      const colX = mirror ? x+width-offset-widths[i] : x+offset
+      let cy = y
+      for (const item of items) {
+        if (item===credit) result.credit = {x:colX,y:cy,scale:1}
+        else result[item===logo ? 'logo' : 'info'] = {x:colX,y:cy,...item}
+        cy += item.height+(item===info ? 2 : gap)
+      }
+      offset += widths[i]+gap
+    })
+    if (mode === 'above' && result.logo) {
+      result.logo.x -= result.logo.width*(area.logoInset ?? 0)
+    }
+    best = result
   }
-  if (!stack) {
-    fit(left,right,top,bottom,false,true)
-    return best
-  }
-  const start = Math.min(stack.left,arrow?.left ?? stack.left)
-  const end = Math.max(stack.right,arrow?.right ?? stack.right)
-  const below = stack.baseline+2
-  const vertical = arrow && arrow.bottom > stack.baseline
-  if (vertical) {
-    fit(left,arrow.left-gap,below,bottom,false)
-    fit(arrow.right+gap,right,below,bottom,true)
-    fit(left,right,arrow.bottom+gap,bottom,stack.right === right)
-  } else {
-    fit(left,right,below,bottom,stack.left-left > right-stack.right)
-  }
-  fit(left,start-gap,top,bottom,false,true)
-  fit(end+gap,right,top,bottom,true,true)
   return best
 }
-export const gameBox = {width:66,height:19}
 
 export function courseInfoTop(baseline,arrow,logo,credit,rows,info) {
   return 3+Math.max(baseline,arrow?.bottom ?? 0,
@@ -72,6 +65,6 @@ export function courseInfoTop(baseline,arrow,logo,credit,rows,info) {
 
 export function fitTitle(target,start,end,height,gap) {
   // Allow 11 mm for three credits and 2 mm above and below the details.
-  const latest = end-gap-gameBox.height-11-4
+  const latest = end-gap-19-11-4
   return Math.max(start+height+2,Math.min(target,latest))
 }

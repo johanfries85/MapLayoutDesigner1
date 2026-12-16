@@ -44,13 +44,18 @@ rounds to the nearest metre and `metaData.course_length_m` retains full precisio
 Pass layout options
 last, after the name or directly after the paths if omitting the name. The preview
 automatically uses `tmp_dir/lostandfound_logo.png` when present.
-The SVG embeds the PNG at its original aspect ratio, up to 50 mm wide.
-The logo fits below the ruler or beside the layout objects. Its position and
-size in page millimetres are in `metaData.logo_mm`, or null if absent or
-there is no room. Changing the preview arrangement repositions the logo.
+The SVG embeds the PNG at its original aspect ratio, 50 mm wide.
+Use **Game information** to compare a horizontal row, a left-aligned vertical
+stack and a logo beside the explanation with credits below the explanation.
+The corresponding `logoPosition` values are `row`, `above` and `beside`.
+The default vertical stack aligns both text blocks with the L in the supplied logo.
+The optional `auto` mode compares the available space and records the selected
+arrangement in `metaData.information_layout`. In multi-column arrangements
+the logo faces the map center. The preview warns when space is tight.
+`metaData.logo_mm` gives the logo position and size in page millimetres.
 
-The map, course and layout credits appear beneath the logo or on their own.
-Their colors match the boulders, course and title respectively. Each line
+The explanation and all three credits are unboxed.
+All three credits use dark gray (`#666666`). Each line
 shows the generator name and first seven characters of its Git revision.
 The map and course lines also show their seeds. The layout metadata stores
 the full revision in `generation.git_commit_hash` when Git is available.
