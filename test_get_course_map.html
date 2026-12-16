@@ -279,19 +279,20 @@ function positionContent(group,x,middle,width) {
     const titleTop = titleBottom-Number(title.dataset.inkHeight)*factor
     const arrowHeight = bounds.height*arrowScale
     if (mode === 'auto' && data.bottomCorner === 'true') {
-      cornerLayout = bottomCornerLayout(min,end,titleBottom,titleBottom-titleTop,anchorRight)
+      cornerLayout = bottomCornerLayout(min,end,titleBottom,titleBottom-titleTop,anchorRight,anchorRight && data.sideArrow === 'true')
+      contentX += cornerLayout.titleShift
       titleBottom = cornerLayout.titleBottom
       baseline = cornerLayout.baseline
       alignRight = !anchorRight
       cornerLayout.sideArrow = data.sideArrow === 'true'
       if (cornerLayout.sideArrow) arrowScale = (titleBottom-baseline+gap-sideGap)/bounds.height
-      const right = cornerLayout.sideArrow ? contentX+titleWidth+sideGap+bounds.width*arrowScale
+      const right = cornerLayout.split ? contentX-sideGap : cornerLayout.sideArrow ? contentX+titleWidth+sideGap+bounds.width*arrowScale
         : contentX+(alignRight ? titleWidth : bounds.width*arrowScale)
       const bottom = cornerLayout.sideArrow ? titleBottom : cornerLayout.arrowBottom
       arrowBox = {left:right-bounds.width*arrowScale,right,bottom}
       symbol.setAttribute('transform','translate(-11 -20)')
       arrow.setAttribute('transform','translate('+arrowBox.left+' '+(bottom-bounds.height*arrowScale)+') scale('+arrowScale+')')
-      placement.textContent = cornerLayout.sideArrow ? 'Ruler above · Arrow on right' : 'Arrow and ruler above'
+      placement.textContent = cornerLayout.split ? 'Ruler above, arrow on left' : cornerLayout.sideArrow ? 'Ruler above · Arrow on right' : 'Arrow and ruler above'
     } else if (mode === 'auto' && fitsAboveTitle(min,max,middle+2*width,titleTop,arrowHeight,sideGap)) {
       const bottom = titleTop-sideGap
       arrowBox = {left:contentX,right:contentX+bounds.width*arrowScale,bottom}

@@ -150,7 +150,7 @@ function drawNorthArrow({edgeX,useRightEdge,heights,start,end,left,right,content
   const gap = 130/metresPerMm
   const above = !cornerLayout && fitsAboveTitle(start,end,right-left,titleTop,symbolHeight*scale,gap)
   const anchor = !sideArrow && !above && useRightEdge ? 147 : 11
-  const x = sideArrow ? edgeX+gap : above ? contentX : edgeX+shift
+  const x = cornerLayout?.split ? edgeX-gap-136*scale : sideArrow ? edgeX+gap : above ? contentX : edgeX+shift
   const y = sideArrow ? heights[0]-(285-109)*scale : cornerLayout || above ? (cornerLayout?.arrowBottom ?? titleTop-gap)-(285-109)*scale : heights[1]+nOffset
   const box = {left:x+(11-anchor)*scale,right:x+(147-anchor)*scale,
     bottom:y+(285-109)*scale}
@@ -370,10 +370,13 @@ export function get_course_map(mapPath, mapMetadataPath, coursePath, courseMetad
       const wideLeft = area.left === -halfWidth+marginMetres && area.right < halfWidth-marginMetres &&
         layout.right-layout.left >= 2*heightMm && layout.g9-layout.g8 >= 155
       const tallLeft = area.left === -halfWidth+marginMetres && heightMm > layout.right-layout.left && heightMm >= 115
-      const lowerRight = alignRight && heightMm >= 105
+      const wideRight = alignRight && heightMm < 105 && layout.right-layout.left >= 2*heightMm &&
+        layout.g9-layout.g8 >= 230
+      const lowerRight = alignRight && (heightMm >= 105 || wideRight)
       if (!alignTop && area.bottom === -height*metresPerMm/2+marginMetres && (wideLeft || tallLeft || lowerRight)) {
-        layout.cornerLayout = bottomCornerLayout(layout.start,layout.bottom,layout.heights[0],metrics.inkHeight*metrics.scale,lowerRight)
-        layout.cornerLayout.sideArrow = wideLeft
+        layout.cornerLayout = bottomCornerLayout(layout.start,layout.bottom,layout.heights[0],metrics.inkHeight*metrics.scale,lowerRight,wideRight)
+        layout.cornerLayout.sideArrow = wideLeft || wideRight
+        layout.contentX += layout.cornerLayout.titleShift
         layout.heights = [layout.cornerLayout.titleBottom,layout.cornerLayout.baseline]
         layout.useRightEdge = !lowerRight
         layout.edgeX = layout.contentX+(lowerRight ? 0 : titleWidth)

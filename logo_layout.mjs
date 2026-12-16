@@ -5,6 +5,13 @@ export function placeDetails(ratio, creditWidth, rows, area, stack, arrow, posit
   const logo = ratio ? {width:50,height:50/ratio} : null
   const info = {width:60,height:14}
   const credit = rows ? {width:creditWidth,height:2+3*rows} : null
+  if (area.bottomCorner?.split && (position==='auto' || position==='row')) {
+    const y = stack.baseline-6.66-gap-Math.max(info.height,logo?.height ?? 0)
+    return {mode:'row',info:{x:stack.right-info.width,y,...info},
+      logo:logo ? {x:stack.left,y,...logo} : null,
+      credit:credit ? {x:area.frameRight-gap-credit.width,y:area.bottomCorner.titleBottom-credit.height,scale:1} : null,
+      overflow:y<top}
+  }
   const rowWidth = info.width+(logo ? logo.width+gap : 0)+(credit ? credit.width+gap : 0)
   const wideStrip = stack && logo && credit && right-left >= rowWidth && right-left >= 2*(bottom-top)
   const acrossMap = wideStrip && Math.abs((left+right)/2-centerX)<0.001
@@ -107,9 +114,10 @@ export function fitTitle(target,start,end,height,gap) {
 export function fitsAboveTitle(top,bottom,width,titleTop,arrowHeight,gap) {
   return bottom-top > width && titleTop-gap-arrowHeight >= top
 }
-export function bottomCornerLayout(top,bottom,target,titleHeight,right=false) {
+export function bottomCornerLayout(top,bottom,target,titleHeight,right=false,split=false) {
   const titleBottom = bottom-13
   const baseline = titleBottom-titleHeight-13
   const shift = baseline-Math.max(top+70,target-titleHeight-13)
-  return {right,baseline,titleBottom,arrowBottom:baseline-6.66-13,shift,courseTop:top+shift-10}
+  return {right,baseline,titleBottom,arrowBottom:baseline-6.66-13,shift,split,
+    titleShift:split ? -68 : 0,courseTop:split ? top : top+shift-10}
 }
