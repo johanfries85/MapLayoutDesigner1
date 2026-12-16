@@ -55,7 +55,8 @@ function generateCourse(seed, mapId, marginMetres=42, reuseCourse=false) {
       writeFileSync(paths[3],JSON.stringify(metaData,null,2)+'\n')
     }
   }
-  return get_course_map(...paths, existsSync(logoPath) ? logoPath : undefined, {preview:true,marginMetres}).svg
+  const courseName = 'Course of the day ' + new Date().toLocaleDateString('sv-SE')
+  return get_course_map(...paths, existsSync(logoPath) ? logoPath : undefined, courseName, {preview:true,marginMetres}).svg
 }
 
 if (process.argv.length > 2) {

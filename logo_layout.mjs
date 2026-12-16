@@ -64,6 +64,12 @@ export function placeDetails(ratio, creditWidth, rows, {left,right,top,bottom}, 
 }
 export const gameBox = {width:66,height:19}
 
+export function courseInfoTop(baseline,arrow,logo,credit,rows,info) {
+  return 3+Math.max(baseline,arrow?.bottom ?? 0,
+    logo ? logo.y+logo.height : 0,credit ? credit.y+2+3*rows : 0,
+    info ? info.y+info.height : 0)
+}
+
 export function fitTitle(target,start,end,height,gap) {
   // Allow 11 mm for three credits and 2 mm above and below the details.
   const latest = end-gap-gameBox.height-11-4

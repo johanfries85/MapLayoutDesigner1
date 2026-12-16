@@ -30,12 +30,19 @@ import { resolve } from 'node:path'
 const { svg, metaData } = get_course_map(
   'tmp_dir/boulders.csv', 'tmp_dir/boulders_metadata.json',
   'tmp_dir/course_points.csv', 'tmp_dir/course_points_metadata.json',
-  resolve('tmp_dir/lostandfound_logo.png')
+  resolve('tmp_dir/lostandfound_logo.png'),
+  'Course of the day ' + new Date().toLocaleDateString('sv-SE')
 )
 ~~~
 
-The optional fifth argument is the path to a PNG logo. Pass layout options
-as the sixth argument, or as the fifth when omitting the logo. The preview
+The optional fifth argument is the path to a PNG logo. The sixth argument,
+`courseName`, is stored in `metaData.course_name` and defaults to an empty string.
+The preview uses the local date in YYYY-MM-DD format. The course name and
+length appear together in course purple at 13 pt below the other layout objects. The length sums
+straight legs between successive final course points in metres. The label
+rounds to the nearest metre and `metaData.course_length_m` retains full precision.
+Pass layout options
+last, after the name or directly after the paths if omitting the name. The preview
 automatically uses `tmp_dir/lostandfound_logo.png` when present.
 The SVG embeds the PNG at its original aspect ratio, up to 50 mm wide.
 The logo fits below the ruler or beside the layout objects. Its position and

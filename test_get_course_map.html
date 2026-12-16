@@ -97,7 +97,7 @@ output{font-variant-numeric:tabular-nums}
 <p role="status"></p>
 <div id="preview"></div>
 <script type="module">
-import { fitTitle, placeDetails } from './logo_layout.mjs'
+import { courseInfoTop, fitTitle, placeDetails } from './logo_layout.mjs'
 const mapForm = document.querySelector('#map')
 const courseForm = document.querySelector('#course')
 const mapSeed = mapForm.querySelector('input')
@@ -230,16 +230,19 @@ function positionContent(group,x,middle,width) {
   title?.setAttribute('transform','translate('+contentX+' '+titleBottom+') scale('+factor+')')
   const rulerX = alignRight ? contentX+titleWidth-spacing : contentX
   ruler?.setAttribute('transform','translate('+rulerX+' '+baseline+')')
+  const courseInfo = preview.querySelector('#course-info')
   const logo = preview.querySelector('#logo')
   const credit = preview.querySelector('#credits')
   const info = preview.querySelector('#game-info')
-  if (logo || credit || info) {
+  if (logo || credit || info || courseInfo) {
     const stack = title || ruler ? {
       left:Math.min(contentX,rulerX),right:Math.max(contentX+titleWidth,rulerX+spacing),
       baseline:ruler ? baseline : titleBottom
     } : null
     const {logo:box,credit:label,info:panel} = placeDetails(Number(logo?.dataset.ratio),Number(credit?.dataset.width),credit?.childElementCount,
       {left:x,right:x+middle,top:min+5,bottom:max-2},stack,arrowBox) ?? {}
+    const infoY = courseInfoTop(ruler ? baseline : titleBottom,arrowBox,box,label,credit?.childElementCount,panel)
+    courseInfo?.setAttribute('transform',`translate(${x+middle/2} ${infoY})`)
     if (info) {
       info.setAttribute('transform',panel ? `translate(${panel.x} ${panel.y})` : 'scale(0)')
       if (!panel) placement.textContent += ' · No space for game info'

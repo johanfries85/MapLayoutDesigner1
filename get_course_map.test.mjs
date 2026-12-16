@@ -168,6 +168,19 @@ test('four exported files use the same transform and map ID', t => {
   const png = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII='
   writeFileSync(logoPath,Buffer.from(png,'base64'))
   const branded = get_course_map(...files,logoPath,{preview:true})
+  assert.equal(branded.metaData.course_name,'')
+  const name = 'Course of the day 2026-12-16'
+  const named = get_course_map(...files,logoPath,name,{preview:true})
+  assert.equal(named.metaData.course_name,name)
+  assert.equal(named.metaData.course_length_m,Math.hypot(100,50))
+  assert.match(named.svg,/id="course-info" fill="#A626FF"/)
+  const [,size,top] = named.svg.match(/id="course-info"[^>]*font-size="([^"]+)"[^>]*translate\(\S+ ([^)]+)\)/)
+  assert.equal(Number(size),13*25.4/72)
+  const panel = named.metaData.game_info_mm
+  assert.ok(Number(top)>panel.y+panel.height)
+  assert.ok(named.svg.includes('>'+name+'</text>'))
+  assert.ok(named.svg.includes('>Course length: 112 m</text>'))
+  assert.ok(named.metaData.layers.includes('segment-guides'))
   assert.ok(branded.metaData.layers.includes('game-info'))
   assert.equal(branded.metaData.game_info_mm.width,66)
   assert.ok(branded.svg.includes('rx="2" fill="white" stroke="currentColor"'))
