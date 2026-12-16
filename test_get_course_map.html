@@ -15,7 +15,10 @@ button[type=button]{color:#185648;background:#edf5f2}
 button:disabled{opacity:.5;cursor:default}
 p{text-align:center;min-height:1.5em;margin:12px 0}
 #preview{width:min(95%,760px);aspect-ratio:1;margin:0 auto 20px;background:white;box-shadow:0 6px 24px #1232}
-#preview svg{display:block;width:100%;height:100%}
+#preview svg{display:block;width:100%;height:100%;user-select:none;overflow:hidden}
+#preview.zoomed{cursor:grab;touch-action:none}
+#preview.zoomed:active{cursor:grabbing}
+#zoom-level{min-width:5ch;text-align:center}
 #preview.hide-excluded-boulders #excluded-boulders,
 #preview.hide-a3 :is(#a3,#a3-label),
 #preview.hide-a3-inset :is(#a3-inset,#a3-inset-label),
@@ -95,6 +98,13 @@ output{font-variant-numeric:tabular-nums}
 </div>
 </header>
 <p role="status"></p>
+<div class="options" role="group" aria-label="Map zoom">
+<button type="button" id="zoom-out" aria-label="Zoom out">−</button>
+<output id="zoom-level">100%</output>
+<button type="button" id="zoom-in" aria-label="Zoom in">+</button>
+<button type="button" id="fit-map">Fit map</button>
+<small>Scroll to zoom · Drag to pan</small>
+</div>
 <div id="preview"></div>
 <script type="module">
 import { courseInfoTop, fitTitle, placeDetails } from './logo_layout.mjs'
@@ -107,6 +117,58 @@ let reuseMap = true
 let busy = false
 const message = document.querySelector('p')
 const preview = document.querySelector('#preview')
+const zoomIn = document.querySelector('#zoom-in')
+const zoomOut = document.querySelector('#zoom-out')
+const fitMap = document.querySelector('#fit-map')
+const maxZoom = 16
+let fullView, zoom = 1, left = 0, topOffset = 0, drag
+// Store the viewport as fractions of the original SVG so resizing stays centered.
+function updateView() {
+  const svg = preview.querySelector('svg')
+  zoomIn.disabled = !svg || zoom === maxZoom
+  zoomOut.disabled = fitMap.disabled = !svg || zoom === 1
+  document.querySelector('#zoom-level').textContent = Math.round(100*zoom)+'%'
+  preview.classList.toggle('zoomed',zoom > 1)
+  if (!svg) return
+  const limit = 1-1/zoom
+  left = Math.max(0,Math.min(limit,left))
+  topOffset = Math.max(0,Math.min(limit,topOffset))
+  const [x,y,w,h] = fullView
+  svg.setAttribute('viewBox',[x+left*w,y+topOffset*h,w/zoom,h/zoom].join(' '))
+}
+function zoomAt(factor,u=0.5,v=0.5) {
+  const next = Math.max(1,Math.min(maxZoom,zoom*factor))
+  left += u*(1/zoom-1/next)
+  topOffset += v*(1/zoom-1/next)
+  zoom = next
+  updateView()
+}
+zoomIn.onclick = () => zoomAt(1.5)
+zoomOut.onclick = () => zoomAt(1/1.5)
+fitMap.onclick = () => zoomAt(0)
+preview.addEventListener('wheel',event=>{
+  if (!preview.firstElementChild || !event.deltaY || event.ctrlKey || event.metaKey) return
+  if (zoom === 1 && event.deltaY > 0) return
+  event.preventDefault()
+  const rect = preview.getBoundingClientRect()
+  const delta = event.deltaY*(event.deltaMode ? 30 : 1)
+  zoomAt(Math.exp(-delta*0.002),(event.clientX-rect.left)/rect.width,(event.clientY-rect.top)/rect.height)
+},{passive:false})
+preview.onpointerdown = event=>{
+  if (zoom === 1 || event.button !== 0 || drag) return
+  preview.setPointerCapture(event.pointerId)
+  drag = {id:event.pointerId,x:event.clientX,y:event.clientY}
+}
+preview.onpointermove = event=>{
+  if (drag?.id !== event.pointerId) return
+  left -= (event.clientX-drag.x)/(preview.clientWidth*zoom)
+  topOffset -= (event.clientY-drag.y)/(preview.clientHeight*zoom)
+  drag.x = event.clientX
+  drag.y = event.clientY
+  updateView()
+}
+preview.onlostpointercapture = () => { drag = null }
+updateView()
 const layoutColor = document.querySelector('#layout-color')
 function updateLayoutColor() {
   document.querySelector('#swatch').style.backgroundColor = layoutColor.value
@@ -272,6 +334,7 @@ document.querySelector('#hide-all').onclick = () => setAllVisible(false)
 document.querySelector('#show-all').onclick = () => setAllVisible(true)
 const restoreDefaults = document.querySelector('#restore-defaults')
 restoreDefaults.onclick = () => {
+  zoomAt(0)
   arrangement.value = 'auto'
   automaticWidth = true
   layoutColor.value = [...layoutColor.options].find(option=>option.defaultSelected).value
@@ -306,6 +369,9 @@ function displayMap(source,seed) {
   const svg = new DOMParser().parseFromString(source,'image/svg+xml')
   if (svg.documentElement.localName !== 'svg') throw Error('Invalid preview SVG')
   preview.replaceChildren(svg.documentElement)
+  fullView = preview.firstElementChild.getAttribute('viewBox').trim().split(/[ ,]+/).map(Number)
+  if (seed !== renderedSeed) zoomAt(0)
+  else updateView()
   renderedSeed = seed
   updateLayoutColor()
   moveSegments()
