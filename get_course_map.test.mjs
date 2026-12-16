@@ -168,6 +168,11 @@ test('four exported files use the same transform and map ID', t => {
   const png = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII='
   writeFileSync(logoPath,Buffer.from(png,'base64'))
   const branded = get_course_map(...files,logoPath,{preview:true})
+  assert.ok(branded.metaData.layers.includes('game-info'))
+  assert.equal(branded.metaData.game_info_mm.width,66)
+  assert.ok(branded.svg.includes('rx="2" fill="white" stroke="currentColor"'))
+  assert.ok(branded.svg.includes('<tspan font-weight="bold">Lost &amp; Found</tspan>'))
+  assert.ok(branded.svg.includes('<tspan font-weight="bold">www.lostandfound.???</tspan>'))
   const logo = branded.metaData.logo_mm
   assert.ok(branded.metaData.layers.includes('logo'))
   assert.ok(branded.svg.includes('href="data:image/png;base64,'+png+'"'))
