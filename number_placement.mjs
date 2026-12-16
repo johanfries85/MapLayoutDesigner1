@@ -1,7 +1,11 @@
 import opentype from 'opentype.js'
+import { existsSync } from 'node:fs'
+import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-const font = opentype.loadSync(fileURLToPath(import.meta.resolve('@fontsource/arimo/files/arimo-latin-400-normal.woff')))
+const arial = join(process.env.WINDIR || 'C:/Windows','Fonts','arial.ttf')
+const font = opentype.loadSync(existsSync(arial) ? arial :
+  fileURLToPath(import.meta.resolve('@fontsource/arimo/files/arimo-latin-400-normal.woff')))
 const cache = new Map()
 
 // Use the same polygon edges for SVG and distance calculations. Coordinates

@@ -41,8 +41,16 @@ G3 (42 m inside the A3 outline by default) or inside the selected map informatio
 boundary. The preview checkbox shows or hides those boulders in red without
 regenerating the map. Coordinates remain relative to the sheet. The first
 course point is the start triangle and the last is the double-circle finish.
-Control numbers sit opposite the angle between adjacent legs, or to the left
-of straight legs. Arimo digits are rendered as SVG paths. If a number overlaps
+All course symbols, numbers and connecting lines use purple (`#A626FF`) independently of the map layout color.
+The start is an equilateral triangle with 90 m sides pointing along the first leg.
+Control rings measure 75 m across and the finish rings measure 60 m and 90 m.
+Symbols and legs use a 5.2 m stroke. Each leg stops 10 m from the stroke
+centreline at each end, using the start tip and the outer finish ring.
+
+Control numbers start 108 m from the control centre on the outside bisector,
+or to the left of straight legs. Upright digits use Arial at 85.725 map units
+and are rendered as SVG paths. Arimo is the fallback when Windows Arial is
+unavailable. If a number overlaps
 or comes within 20 m of a visible boulder edge, the renderer finds the nearest
 translation on a 0.01 m grid that clears all such edges by at least 20 m and
 keeps the ink at least 30 m from its control centre. If no move shorter than

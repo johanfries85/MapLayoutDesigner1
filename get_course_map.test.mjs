@@ -38,6 +38,33 @@ test('overlap permits a 49.99 m move but never 50 m or more', () => {
   assert.deepEqual(move(3000),[12,0])
 })
 
+test('course geometry and line clearances at 1:10000', t => {
+  const dir = mkdtempSync(join(tmpdir(),'course-'))
+  t.after(()=>rmSync(dir,{recursive:true}))
+  const files = ['map.csv','map.json','course.csv','course.json'].map(n=>join(dir,n))
+  writeFileSync(files[0],'x,y\n900,900\n')
+  writeFileSync(files[1],JSON.stringify({map_id:'a'}))
+  writeFileSync(files[3],JSON.stringify({map_id:'a',course_seed:1,isPortraitOrientation:false}))
+  writeFileSync(files[2],'x,y\n0,0\n0,200\n200,200\n200,0\n')
+  const course = get_course_map(...files,{mapLayoutColor:'#335577'}).svg.split('<g id="course"')[1]
+  assert.match(course,/^ fill="none" stroke="#A626FF"/)
+  assert.equal(course.match(/fill="#A626FF"/g)?.length,2)
+  assert.match(course,/stroke-width="0\.52"/)
+  const [,tip,back] = course.match(/rotate\(-90\)" d="M(\S+) 0 L(\S+) 4\.5 V-4\.5 Z"/)
+  assert.ok(Math.abs(Math.hypot(tip-back,4.5)-9)<1e-9)
+  assert.equal(Number(tip)+2*back,0)
+  assert.deepEqual([...course.matchAll(/<circle r="([^"]+)"/g)].map(m=>Number(m[1])),[3.75,3.75,4.5,3])
+  assert.deepEqual([...course.matchAll(/<path d="([^"]+)"/g)].map(m=>m[1]),[
+    'M210 142.304 L210 133.25',
+    'M214.75 128.5 L225.25 128.5',
+    'M230 133.25 L230 143'
+  ])
+  assert.deepEqual([...course.matchAll(/aria-label="(\d+)"/g)].map(m=>m[1]),['1','2'])
+  assert.ok(course.includes(numberShape(1,85.725/10).path))
+  writeFileSync(files[2],'x,y\n0,0\n110,0\n')
+  assert.doesNotMatch(get_course_map(...files).svg,/<path d=|aria-label="\d+"/)
+})
+
 test('four exported files use the same transform and map ID', t => {
   const dir = mkdtempSync(join(tmpdir(),'layout-'))
   t.after(()=>rmSync(dir,{recursive:true}))
@@ -208,8 +235,8 @@ test('four exported files use the same transform and map ID', t => {
   }
   writeFileSync(files[2],'x,y\n-100,0\n0,0\n200,0\n200,100\n')
   const labels = get_course_map(...files).svg
-  assert.ok(labels.includes('aria-label="1" transform="translate(0 -8.64)"'))
-  assert.ok(labels.includes('aria-label="2" transform="translate(6.109 6.109)"'))
+  assert.ok(labels.includes('aria-label="1" transform="translate(0 -10.8)"'))
+  assert.ok(labels.includes('aria-label="2" transform="translate(7.637 7.637)"'))
   writeFileSync(files[2],'x,y\n1,\n')
   assert.throws(()=>get_course_map(...files),/Invalid coordinates/)
   writeFileSync(files[3],JSON.stringify({map_id:'b',course_seed:2}))

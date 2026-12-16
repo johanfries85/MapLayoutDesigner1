@@ -16,7 +16,7 @@ function readPoints(path) {
 }
 
 const round = value => Number(value.toFixed(3))
-const controlRadius = 3
+const courseColor = '#A626FF'
 
 function controlLabel(route,i,points,visibleMm,boulderRadius,metresPerMm) {
   const [x,y] = route[i]
@@ -29,13 +29,12 @@ function controlLabel(route,i,points,visibleMm,boulderRadius,metresPerMm) {
   const length = Math.hypot(ax+bx,ay+by)
   // Leg 13 uses the outer bisector, or the left normal for straight legs.
   const [dx,dy] = length < 1e-12 ? [-by,bx] : [-(ax+bx)/length,-(ay+by)/length]
-  const scale = controlRadius / 37.5
-  const offset = 108 * scale
-  const shape = numberShape(i,85.725*scale)
+  const offset = 108/metresPerMm
+  const shape = numberShape(i,85.725/metresPerMm)
   const initial = [round(dx*offset),round(-dy*offset)]
   const relative = visibleMm.map(([a,b])=>[a-points[i][0],b-points[i][1]])
   const [u,v] = placeNumber(shape,initial,relative,boulderRadius,metresPerMm)
-  return `<path aria-label="${i}" transform="translate(${u} ${v})" fill="#ad126b" fill-rule="evenodd" stroke="none" d="${shape.path}"/>`
+  return `<path aria-label="${i}" transform="translate(${u} ${v})" fill="${courseColor}" fill-rule="evenodd" stroke="none" d="${shape.path}"/>`
 }
 
 function guideLabels(info, project, width, height, inset) {
@@ -293,14 +292,19 @@ export function get_course_map(mapPath, mapMetadataPath, coursePath, courseMetad
   const visibleMm = visible.map(project)
   const dots = group => group.map(([x,y]) =>
     `<circle cx="${x}" cy="${y}" r="${metaData.boulder_radius_mm}"/>`).join('\n')
+  const startSide = 90/metresPerMm
+  const tip = startSide/Math.sqrt(3)
+  const controlRadius = 37.5/metresPerMm
+  const finishRadius = 45/metresPerMm
+  const gap = 10/metresPerMm
   const symbols = points.map(([x,y],i) => {
     const end = i === points.length-1
-    const radius = end ? 3.6 : controlRadius
-    let symbol = `<circle r="${radius}"/>`
-    if (end) symbol += '<circle r="2.5"/>'
+    let symbol = end
+      ? `<circle r="${finishRadius}"/><circle r="${30/metresPerMm}"/>`
+      : `<circle r="${controlRadius}"/>`
     if (!i) {
       const angle = Math.atan2(points[1][1]-y,points[1][0]-x)*180/Math.PI
-      symbol = `<path transform="rotate(${angle})" d="M3.6 0 L-1.8 3.118 V-3.118 Z"/>`
+      symbol = `<path transform="rotate(${angle})" d="M${tip} 0 L${-tip/2} ${startSide/2} V${-startSide/2} Z"/>`
     }
     const label = i && !end ? controlLabel(route,i,points,visibleMm,metaData.boulder_radius_mm,metresPerMm) : ''
     return `<g transform="translate(${x} ${y})">${symbol}${label}</g>`
@@ -308,8 +312,8 @@ export function get_course_map(mapPath, mapMetadataPath, coursePath, courseMetad
   const legs = points.slice(1).map(([x,y],i) => {
     const [a,b] = points[i]
     const length = Math.hypot(x-a,y-b)
-    const start = i ? controlRadius : 3.6
-    const end = i === points.length-2 ? 3.6 : controlRadius
+    const start = (i ? controlRadius : tip)+gap
+    const end = (i === points.length-2 ? finishRadius : controlRadius)+gap
     if (length <= start+end) return ''
     const dx = (x-a)/length, dy = (y-b)/length
     return `<path d="M${round(a+start*dx)} ${round(b+start*dy)} L${round(x-end*dx)} ${round(y-end*dy)}"/>`
@@ -322,7 +326,7 @@ ${preview ? `<g id="excluded-boulders" fill="#e02020">${dots(excluded.map(projec
 ${overlay}
 <rect id="a3" width="${width}" height="${height}" fill="none" stroke="#007b96" stroke-width=".8"/>
 ${preview ? `<rect id="a3-inset" x="${inset}" y="${inset}" width="${width-2*inset}" height="${height-2*inset}" fill="none" stroke="#276c42" stroke-width=".7"/>` : ''}
-<g id="course" fill="none" stroke="#ad126b" stroke-width=".55">${legs.join('')}${symbols.join('')}</g>
+<g id="course" fill="none" stroke="${courseColor}" stroke-width="${5.2/metresPerMm}">${legs.join('')}${symbols.join('')}</g>
 ${segments}
 ${preview ? guideLabels(info,project,width,height,inset) : ''}
 ${ruler}
