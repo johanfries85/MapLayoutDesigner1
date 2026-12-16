@@ -175,20 +175,20 @@ function positionContent(group,x,middle,width) {
   const titleBottom = Math.max(min,Math.min(max-gap,target))
   const baseline = gap ? titleBottom+gap : min+2*(max-min)/3
   title?.setAttribute('transform','translate('+contentX+' '+titleBottom+') scale('+factor+')')
-  ruler?.setAttribute('transform','translate('+contentX+' '+baseline+')')
+  if (!ruler) return
+  const alignRight = titleWidth > 0 && contentX+titleWidth/2 < Number(ruler.dataset.centerX)
+  const edgeX = contentX+(alignRight ? titleWidth : 0)
+  const rulerX = alignRight ? edgeX-Number(ruler.dataset.spacing) : edgeX
+  ruler.setAttribute('transform','translate('+rulerX+' '+baseline+')')
   const arrow = preview.querySelector('#north-arrow')
   if (arrow) {
     const data = arrow.dataset
     const barBottom = baseline+Number(data.barOffset)
     const bTop = titleBottom-Number(data.bHeight)*factor
     const arrowScale = (barBottom-bTop)/Number(data.symbolHeight)
-    const spacing = Number(data.spacing)
-    const alignRight = contentX+spacing/2 < Number(data.centerX)
-    const desiredRight = spacing+Number(data.rightGap)+Number(data.symbolWidth)*arrowScale
-    const arrowX = contentX+(alignRight ? Math.min(titleWidth,desiredRight) : 0)
     arrow.firstElementChild.setAttribute('transform',alignRight ? 'translate(-147 -109)' : 'translate(-11 -109)')
     const nTop = baseline+Number(data.nOffset)
-    arrow.setAttribute('transform','translate('+arrowX+' '+nTop+') scale('+arrowScale+')')
+    arrow.setAttribute('transform','translate('+edgeX+' '+nTop+') scale('+arrowScale+')')
   }
 }
 const layers = document.querySelectorAll('[data-layer]')

@@ -66,14 +66,11 @@ shared slider adjusts both outer widths equally and preserves the proportions
 when the layout area changes. The readout shows the widths in metres.
 **Restore defaults** resets the layout sliders, color and visibility controls
 while keeping the current map and course.
-The 1 km ruler starts at the title's left edge.
+The 1 km ruler and north arrow share the title edge nearest the map's
+vertical centerline. A centered title uses its left edge.
 Its top stroke sits 130 m below the bottom of the title. It remains visible
 when the guides are hidden. Slider adjustments affect the browser preview only.
 
-The upright Leg 13 north arrow aligns to the ruler end nearest the map's
-vertical centerline. Equally distant ends use the left end. On the right,
-the arrow starts 75 m beyond the ruler unless that would put its right edge
-past the title. In that case the arrow and title share a right edge.
 The N starts 210 m below the bottom edge of the ruler bar. The arrow's visible
 height equals the distance from that edge to the top of the title's capital B.
 The arrow appears when both the ruler and title are present.

@@ -126,29 +126,24 @@ const barHeight = 1.9
 const rulerStroke = 0.32
 const barBottom = round(barTop-barHeight)
 
-function drawNorthArrow({contentX,spacing,heights},metrics,metresPerMm,centerX) {
+function drawNorthArrow({edgeX,useRightEdge,heights},metrics,metresPerMm) {
   // Leg 13's visible bounds are x=11..147, y=20..285. The N starts at y=109.
   const symbolHeight = 285-20
-  const alignRight = contentX + spacing/2 < centerX
-  const symbolWidth = 147-11
-  const rightGap = 75/metresPerMm
-  const anchor = alignRight ? 147 : 11
+  const anchor = useRightEdge ? 147 : 11
   const barOffset = -barBottom+rulerStroke/2
   const nOffset = 210/metresPerMm+barOffset
   const scale = (heights[1]+barOffset-heights[0]+metrics.bHeight*metrics.scale)/symbolHeight
-  const titleWidth = (metrics.x2-metrics.x1)*metrics.scale
-  const edge = alignRight ? Math.min(titleWidth,spacing+rightGap+symbolWidth*scale) : 0
   return `<g id="north-arrow" fill="currentColor" role="img" aria-label="North arrow"
- data-center-x="${centerX}" data-spacing="${spacing}" data-n-offset="${nOffset}" data-bar-offset="${barOffset}"
- data-b-height="${metrics.bHeight}" data-symbol-height="${symbolHeight}" data-symbol-width="${symbolWidth}" data-right-gap="${rightGap}"
- transform="translate(${contentX+edge} ${heights[1]+nOffset}) scale(${scale})">
+ data-n-offset="${nOffset}" data-bar-offset="${barOffset}"
+ data-b-height="${metrics.bHeight}" data-symbol-height="${symbolHeight}"
+ transform="translate(${edgeX} ${heights[1]+nOffset}) scale(${scale})">
 <g transform="translate(${-anchor} -109)">
 <path d="M78 20 145 100H94V285H66V100H11Z"/>
 <path d="M11 109 121 203V111H147V257L38 166V255H11Z"/>
 </g></g>`
 }
 
-function drawRuler({contentX,spacing,heights,baselineGap}) {
+function drawRuler({edgeX,useRightEdge,spacing,heights,baselineGap},centerX) {
   const step = spacing/10
   const segments = [], marks = []
   for (let i=0;i<=10;i++) {
@@ -160,7 +155,8 @@ function drawRuler({contentX,spacing,heights,baselineGap}) {
       marks.push(`<text x="${x}" y="0">${label}</text>`)
     }
   }
-  return `<g id="ruler" transform="translate(${contentX} ${heights[1]})" data-baseline-gap="${baselineGap}">
+  const x = useRightEdge ? edgeX-spacing : edgeX
+  return `<g id="ruler" transform="translate(${x} ${heights[1]})" data-baseline-gap="${baselineGap}" data-center-x="${centerX}" data-spacing="${spacing}">
 <g fill="currentColor" font-size="2.9" font-weight="bold" text-anchor="middle">
 ${segments.join('\n')}
 <path d="M0 -${barTop} H${spacing} M0 -${barBottom} H${spacing}" stroke="currentColor" stroke-width="${rulerStroke}"/>
@@ -249,16 +245,19 @@ export function get_course_map(mapPath, mapMetadataPath, coursePath, courseMetad
   }
   const hasRuler = layout && area.right-area.left >= 1000
   if (layout) {
-    layout.contentX = metrics && alignRight ? layout.g9-Math.min(metrics.maxWidth,layout.g9-layout.g8) : layout.g8
+    const titleWidth = metrics ? Math.min(metrics.maxWidth,layout.g9-layout.g8) : 0
+    layout.contentX = alignRight && metrics ? layout.g9-titleWidth : layout.g8
+    layout.useRightEdge = titleWidth > 0 && layout.contentX+titleWidth/2 < width/2
+    layout.edgeX = layout.contentX + (layout.useRightEdge ? titleWidth : 0)
     layout.baselineGap = metrics ? 130/metresPerMm + barTop + rulerStroke/2 : 0
     if (metrics && hasRuler) {
       layout.heights[0] = Math.max(layout.start,Math.min(layout.heights[0],layout.end-layout.baselineGap))
       layout.heights[1] = layout.heights[0]+layout.baselineGap
     }
   }
-  const ruler = hasRuler ? drawRuler(layout) : ''
+  const ruler = hasRuler ? drawRuler(layout,width/2) : ''
   const northArrow = hasRuler && metrics
-    ? drawNorthArrow(layout,metrics,metresPerMm,width/2) : ''
+    ? drawNorthArrow(layout,metrics,metresPerMm) : ''
   const title = metrics ? drawTitle(layout,metrics,alignTop,alignRight) : ''
   const segments = preview && area ? segmentGuides(area,project,metresPerMm,layout) : ''
   const overlay = info

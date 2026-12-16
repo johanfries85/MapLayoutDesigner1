@@ -93,16 +93,13 @@ test('four exported files use the same transform and map ID', t => {
   const rect = {left:-2100,right:0,top:1485,bottom:0}
   function checkArrow(svg,onLeft) {
     const [,x,y] = svg.match(/id="ruler" transform="translate\((\S+) ([^)]+)\)/)
-    const [,ink,base,size] = svg.match(/data-ink-width="([^"]+)" transform="translate\(\S+ ([^)]+)\) scale\(([^)]+)\)/)
+    const [,ink,titleX,base,size] = svg.match(/data-ink-width="([^"]+)" transform="translate\((\S+) ([^)]+)\) scale\(([^)]+)\)/)
     const [,bHeight,ax,ay,scale,origin] = svg.match(/id="north-arrow" fill="currentColor"[^>]+data-b-height="([^"]+)"[^>]+transform="translate\((\S+) ([^)]+)\) scale\(([^)]+)\)">\s*<g transform="translate\((\S+) -109\)"/)
     const barBottom = Number(y)-4.6+0.16
     assert.equal(Number(origin),onLeft ? -147 : -11)
-    if (onLeft) {
-      const titleRight = Number(x)+ink*size
-      const gap = ax-136*scale-(Number(x)+100)
-      assert.ok(ax <= titleRight+1e-6)
-      assert.ok(Math.abs(gap-7.5)<1e-6 || (gap<7.5 && Math.abs(ax-titleRight)<1e-6))
-    } else assert.equal(Number(ax),Number(x))
+    const edge = Number(titleX)+(onLeft ? ink*size : 0)
+    assert.ok(Math.abs(ax-edge)<1e-6)
+    assert.ok(Math.abs(Number(x)+(onLeft ? 100 : 0)-edge)<1e-6)
     assert.ok(Math.abs(ay-barBottom-21)<1e-6)
     assert.ok(Math.abs(scale*265-(barBottom-(base-bHeight*size)))<1e-6)
   }
@@ -167,7 +164,7 @@ test('four exported files use the same transform and map ID', t => {
     const inkWidth = width*scale
     assert.ok(Math.abs(inkWidth-125)<1e-6)
     const ruler = svg.split('<g id="ruler"')[1].split('</g></g>')[0]
-    const baseline = Number(ruler.match(/translate\(17\.2 ([^)]+)\)/)[1])
+    const baseline = Number(ruler.match(/translate\(\S+ ([^)]+)\)/)[1])
     assert.ok(Math.abs(baseline-6.5-0.32/2-Number(bottom)-13)<1e-6)
     const segments = [...ruler.matchAll(/<rect x="([^"]+)" y="-6.5" width="10" height="1.9" fill="([^"]+)"/g)]
     assert.equal(segments.length,10)
