@@ -139,15 +139,23 @@ test('four exported files use the same transform and map ID', t => {
     assert.doesNotMatch(svg,/id="map-information"/)
   }
   const rect = {left:-2100,right:0,top:1485,bottom:0}
-  function checkArrow(svg,onLeft) {
+  function checkArrow(svg,onLeft,above=false) {
     const [,x,y] = svg.match(/id="ruler" transform="translate\((\S+) ([^)]+)\)/)
     const [,ink,titleX,base,size] = svg.match(/data-ink-width="([^"]+)" transform="translate\((\S+) ([^)]+)\) scale\(([^)]+)\)/)
     const [,bHeight,ax,ay,scale,origin] = svg.match(/id="north-arrow" fill="currentColor"[^>]+data-b-height="([^"]+)"[^>]+transform="translate\((\S+) ([^)]+)\) scale\(([^)]+)\)">\s*<g transform="translate\((\S+) -109\)"/)
     const barBottom = Number(y)-4.6+0.16
     assert.equal(Number(origin),onLeft ? -147 : -11)
     const edge = Number(titleX)+(onLeft ? ink*size : 0)
-    assert.ok(Math.abs(ax-edge)<1e-6)
+    if (!above) assert.ok(Math.abs(ax-edge)<1e-6)
     assert.ok(Math.abs(Number(x)+(onLeft ? 100 : 0)-edge)<1e-6)
+    if (above) {
+      const infoX = Number(svg.match(/id="game-info" transform="translate\((\S+)/)[1])
+      assert.ok(Math.abs(infoX-Number(ax)-136*scale-16)<1e-6)
+      assert.ok(Math.abs(Number(ay)+176*scale-(y-6.66-13))<1e-6)
+      assert.ok(Number(y)<Number(base)-13)
+      assert.ok(Math.abs(Number(base)-(297-4.2-13))<1e-6)
+      return
+    }
     assert.ok(Math.abs(ay-barBottom-21)<1e-6)
     assert.ok(Math.abs(scale*265-(barBottom-(base-bHeight*size)))<1e-6)
   }
@@ -165,8 +173,10 @@ test('four exported files use the same transform and map ID', t => {
   const [rx,ry] = bottomLeftSvg.match(/id="ruler" transform="translate\((\S+) ([^)]+)/).slice(1).map(Number)
   const [ax,ay] = bottomLeftSvg.match(/id="north-arrow"[^>]*translate\((\S+) ([^)]+)/).slice(1).map(Number)
   const inkWidth = Number(bottomLeftSvg.match(/data-ink-width="([^"]+)"/)[1])
-  assert.ok(Math.abs(tx+inkWidth*scale-ax)<1e-6)
-  assert.ok(Math.abs(rx+100-ax)<1e-6)
+  assert.ok(Math.abs(tx+inkWidth*scale-rx-100)<1e-6)
+  const arrowScale = Number(bottomLeftSvg.match(/id="north-arrow"[^>]*scale\(([^)]+)/)[1])
+  const textWidth = Number(bottomLeftSvg.match(/id="credits"[^>]*data-width="([^"]+)/)?.[1] ?? 60)
+  assert.ok(Math.abs(ax-136*arrowScale-(4.2+5+textWidth)-16)<1e-6)
   assert.ok(ay<ry && ry<ty)
   assert.ok(Math.abs(297-4.2-ty-13)<1e-6)
   renderInfo(rect)
@@ -177,6 +187,15 @@ test('four exported files use the same transform and map ID', t => {
     seed:1,generator:'Forest & Hills',git_commit_hash:'a6d25ac2fd19b30a8af2027a686c10c4f498464e'
   }}))
   const credited = get_course_map(files[0],creditMap,files[2],files[3])
+  renderInfo({left:-2100,right:290,top:-580,bottom:-1485})
+  const strip = get_course_map(files[0],creditMap,files[2],files[3])
+  const {credits_mm:stripCredits,game_info_mm:stripInfo} = strip.metaData
+  const stripY = Number(strip.svg.match(/id="map-title"[^>]*translate\(\S+ ([^)]+)/)[1])
+  assert.equal(stripCredits.x,stripInfo.x)
+  assert.ok(stripInfo.y<stripCredits.y && stripCredits.y<stripY)
+  assert.ok(Math.abs(stripY-(297-4.2-13))<1e-6)
+  assert.match(strip.svg,/data-side-arrow="true"/)
+  renderInfo(rect)
   assert.ok(credited.metaData.layers.includes('map-credit'))
   assert.match(credited.svg,/id="map-credit" fill="#666666"/)
   assert.ok(credited.svg.replace(/<[^>]+>/g,'').includes(
@@ -276,7 +295,7 @@ test('four exported files use the same transform and map ID', t => {
     const [,ink,x,scale] = svg.match(/data-align-right="true"[^>]*data-ink-width="([^"]+)" transform="translate\((\S+) [^)]+\) scale\(([^)]+)\)/)
     assert.ok(Math.abs(Number(x)+ink*scale-(420-4.2-13))<1e-6)
     assert.ok(svg.includes('id="ruler" transform="translate('+x+' '))
-    checkArrow(svg,false)
+    checkArrow(svg,false,top===-100)
   }
   renderInfo({left:-2100,right:2100,top:1485,bottom:800})
   checkArrow(get_course_map(...files).svg,true)
@@ -364,4 +383,15 @@ test('wide top strip places credits beside the arrow and information below the r
   assert.equal(info.y,54)
   assert.equal(logo.y,info.y)
   assert.ok(logo.x>info.x+info.width)
+})
+test('wide upper-right layouts mirror the full-width top arrangement', () => {
+  const area = {left:100,right:403,top:9,bottom:118,centerX:210,atTop:true}
+  const stack = {left:278,right:403,baseline:49}
+  const arrow = {left:251,right:265,bottom:45}
+  const {credit,info,logo} = placeDetails(3,64,3,area,stack,arrow)
+  assert.equal(credit.x+64,arrow.left-5)
+  assert.equal(credit.y,area.top)
+  assert.equal(info.x+info.width,area.right)
+  assert.equal(logo.y,stack.baseline+5)
+  assert.equal(logo.x+logo.width+5,info.x)
 })

@@ -8,22 +8,26 @@ export function placeDetails(ratio, creditWidth, rows, area, stack, arrow, posit
   const rowWidth = info.width+(logo ? logo.width+gap : 0)+(credit ? credit.width+gap : 0)
   const wideStrip = stack && logo && credit && right-left >= rowWidth && right-left >= 2*(bottom-top)
   const acrossMap = wideStrip && Math.abs((left+right)/2-centerX)<0.001
-  if (acrossMap && area.atTop && arrow && (position==='auto' || position==='row')) {
-    const creditX = Math.max(stack.right,arrow.right)+gap
+  const mirrored = wideStrip && !acrossMap && stack.left+stack.right > 2*centerX
+  if ((acrossMap || mirrored) && area.atTop && arrow && (position==='auto' || position==='row')) {
+    const creditX = mirrored ? Math.min(stack.left,arrow.left)-gap-creditWidth : Math.max(stack.right,arrow.right)+gap
     const y = stack.baseline+gap
-    // Shift the row left if the arrow is below the ruler.
-    const x = arrow.bottom <= y ? left : Math.min(left,arrow.left-logo.width-info.width-2*gap)
-    if (creditX+creditWidth <= right && x >= (area.frameLeft ?? left)) {
+    // Keep the logo toward the map center and clear of a lower arrow.
+    const span = info.width+gap+logo.width
+    let x = mirrored ? right-span : left
+    if (arrow.bottom > y) x = mirrored ? Math.max(x,arrow.right+gap) : Math.min(x,arrow.left-gap-span)
+    if (creditX >= left && creditX+creditWidth <= right &&
+        x >= (area.frameLeft ?? left) && x+span <= (area.frameRight ?? right)) {
       return {
         mode:'row',
         credit:{x:creditX,y:top,scale:1},
-        info:{x,y,...info},
-        logo:{x:x+info.width+gap,y,...logo},
+        info:{x:mirrored ? x+logo.width+gap : x,y,...info},
+        logo:{x:mirrored ? x : x+info.width+gap,y,...logo},
         overflow:y+Math.max(info.height,logo.height)>bottom
       }
     }
   }
-  const modes = position !== 'auto' ? [position] : area.bottomLeft ? ['above'] :
+  const modes = position !== 'auto' ? [position] : area.bottomCorner ? ['above'] :
     wideStrip ? ['row'] : stack && bottom-top >= 60 ? ['above'] : ['row','beside','above']
   let best
   for (const mode of modes) {
@@ -36,9 +40,9 @@ export function placeDetails(ratio, creditWidth, rows, area, stack, arrow, posit
     const height = Math.max(...columns.map(items=>items.reduce((h,item,i)=>
       h+item.height+(i ? item===credit ? 2 : gap : 0),0)))
     let x = left, y = top
-    if (area.bottomLeft && mode === 'above') {
-      x = area.frameLeft+5
-      y += area.bottomLeft.shift
+    if (area.bottomCorner && mode === 'above') {
+      x = area.bottomCorner.right ? area.frameRight-gap-width : area.frameLeft+gap
+      y += area.bottomCorner.shift
     } else if (stack) {
       const start = Math.min(stack.left,arrow?.left ?? stack.left)
       const end = Math.max(stack.right,arrow?.right ?? stack.right)
@@ -77,6 +81,12 @@ export function placeDetails(ratio, creditWidth, rows, area, stack, arrow, posit
     if (mode === 'above' && result.logo) {
       result.logo.x -= result.logo.width*(area.logoInset ?? 0)
     }
+    if (area.bottomCorner && !area.bottomCorner.sideArrow && mode === 'above' && arrow) {
+      // 16 page mm = 160 m from the adjacent text edge.
+      result.arrowShift = area.bottomCorner.right
+        ? result.info.x-16-arrow.right
+        : result.info.x+(creditWidth || info.width)+16-arrow.left
+    }
     best = result
   }
   return best
@@ -97,9 +107,9 @@ export function fitTitle(target,start,end,height,gap) {
 export function fitsAboveTitle(top,bottom,width,titleTop,arrowHeight,gap) {
   return bottom-top > width && titleTop-gap-arrowHeight >= top
 }
-export function bottomLeftLayout(top,bottom,target,titleHeight) {
+export function bottomCornerLayout(top,bottom,target,titleHeight,right=false) {
   const titleBottom = bottom-13
   const baseline = titleBottom-titleHeight-13
   const shift = baseline-Math.max(top+70,target-titleHeight-13)
-  return {baseline,titleBottom,arrowBottom:baseline-6.66-13,shift,courseTop:top+shift-10}
+  return {right,baseline,titleBottom,arrowBottom:baseline-6.66-13,shift,courseTop:top+shift-10}
 }

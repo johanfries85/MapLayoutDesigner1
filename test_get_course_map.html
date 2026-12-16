@@ -114,7 +114,7 @@ output{font-variant-numeric:tabular-nums}
 </div>
 <div id="preview"></div>
 <script type="module">
-import { bottomLeftLayout, courseInfoTop, fitTitle, fitsAboveTitle, placeDetails } from './logo_layout.mjs'
+import { bottomCornerLayout, courseInfoTop, fitTitle, fitsAboveTitle, placeDetails } from './logo_layout.mjs'
 const mapForm = document.querySelector('#map')
 const courseForm = document.querySelector('#course')
 const mapSeed = mapForm.querySelector('input')
@@ -268,7 +268,7 @@ function positionContent(group,x,middle,width) {
     const data = arrow.dataset
     const barBottom = baseline+Number(data.barOffset)
     const bTop = titleBottom-Number(data.bHeight)*factor
-    const arrowScale = (barBottom-bTop)/Number(data.symbolHeight)
+    let arrowScale = (barBottom-bTop)/Number(data.symbolHeight)
     const symbol = arrow.firstElementChild
     const bounds = symbol.getBBox()
     const sideGap = 130/Number(group.dataset.metresPerMm)
@@ -278,17 +278,20 @@ function positionContent(group,x,middle,width) {
     const horizontal = mode === 'auto' ? total <= middle : mode !== 'vertical'
     const titleTop = titleBottom-Number(title.dataset.inkHeight)*factor
     const arrowHeight = bounds.height*arrowScale
-    if (mode === 'auto' && data.bottomLeft === 'true') {
-      cornerLayout = bottomLeftLayout(min,end,titleBottom,titleBottom-titleTop)
+    if (mode === 'auto' && data.bottomCorner === 'true') {
+      cornerLayout = bottomCornerLayout(min,end,titleBottom,titleBottom-titleTop,anchorRight)
       titleBottom = cornerLayout.titleBottom
       baseline = cornerLayout.baseline
-      alignRight = true
-      const right = contentX+titleWidth
-      const bottom = cornerLayout.arrowBottom
+      alignRight = !anchorRight
+      cornerLayout.sideArrow = data.sideArrow === 'true'
+      if (cornerLayout.sideArrow) arrowScale = (titleBottom-baseline+gap-sideGap)/bounds.height
+      const right = cornerLayout.sideArrow ? contentX+titleWidth+sideGap+bounds.width*arrowScale
+        : contentX+(alignRight ? titleWidth : bounds.width*arrowScale)
+      const bottom = cornerLayout.sideArrow ? titleBottom : cornerLayout.arrowBottom
       arrowBox = {left:right-bounds.width*arrowScale,right,bottom}
       symbol.setAttribute('transform','translate(-11 -20)')
-      arrow.setAttribute('transform','translate('+arrowBox.left+' '+(bottom-arrowHeight)+') scale('+arrowScale+')')
-      placement.textContent = 'Arrow and ruler above'
+      arrow.setAttribute('transform','translate('+arrowBox.left+' '+(bottom-bounds.height*arrowScale)+') scale('+arrowScale+')')
+      placement.textContent = cornerLayout.sideArrow ? 'Ruler above · Arrow on right' : 'Arrow and ruler above'
     } else if (mode === 'auto' && fitsAboveTitle(min,max,middle+2*width,titleTop,arrowHeight,sideGap)) {
       const bottom = titleTop-sideGap
       arrowBox = {left:contentX,right:contentX+bounds.width*arrowScale,bottom}
@@ -330,8 +333,12 @@ function positionContent(group,x,middle,width) {
       left:Math.min(contentX,rulerX),right:Math.max(contentX+titleWidth,rulerX+spacing),
       baseline:ruler ? baseline : titleBottom
     } : null
-    const {logo:box,credit:label,info:panel,mode,overflow} = placeDetails(Number(logo?.dataset.ratio),Number(credit?.dataset.width),credit?.childElementCount,
-      {left:x,right:x+middle,top:min+5,bottom:max-2,bottomLeft:cornerLayout,atTop:title?.dataset.alignTop==='true',frameLeft:Number(group.dataset.left),logoInset:Number(logo?.dataset.inset || 0),centerX:fullView[0]+fullView[2]/2},stack,arrowBox,logoPosition.value)
+    const {logo:box,credit:label,info:panel,mode,overflow,arrowShift} = placeDetails(Number(logo?.dataset.ratio),Number(credit?.dataset.width),credit?.childElementCount,
+      {left:x,right:x+middle,top:min+5,bottom:max-2,bottomCorner:cornerLayout,atTop:title?.dataset.alignTop==='true',frameLeft:Number(group.dataset.left),frameRight:Number(group.dataset.right),logoInset:Number(logo?.dataset.inset || 0),centerX:fullView[0]+fullView[2]/2},stack,arrowBox,logoPosition.value)
+    if (arrowShift) {
+      const original = arrow.getAttribute('transform')
+      arrow.setAttribute('transform','translate('+arrowShift+' 0) '+original)
+    }
     // Center a lower arrow in the open space beside a stacked information group.
     if (verticalArrow && arrangement.value === 'auto' && mode === 'above' && box && box.y < arrowBox.bottom) {
       const {edgeX,nTop,arrowScale} = verticalArrow

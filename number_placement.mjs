@@ -8,6 +8,10 @@ const font = opentype.loadSync(existsSync(arial) ? arial :
   fileURLToPath(import.meta.resolve('@fontsource/arimo/files/arimo-latin-400-normal.woff')))
 const cache = new Map()
 
+export function textRightEdge(text,size) {
+  return font.getPath(text,0,0,size).getBoundingBox().x2
+}
+
 export function textWidth(text,size) {
   return font.getAdvanceWidth(text,size)
 }
