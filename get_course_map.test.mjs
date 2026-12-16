@@ -160,6 +160,16 @@ test('four exported files use the same transform and map ID', t => {
   assert.doesNotMatch(renderInfo(rect), /-label"/)
   assert.doesNotMatch(renderInfo(rect), /vertical-guides/)
   const pair = get_course_map(...files,{preview:true}).svg
+  const bottomLeftSvg = renderInfo({left:-2100,right:-700,bottom:-1485,top:800})
+  const [tx,ty,scale] = bottomLeftSvg.match(/id="map-title"[^>]*translate\((\S+) ([^)]+)\) scale\(([^)]+)/).slice(1).map(Number)
+  const [rx,ry] = bottomLeftSvg.match(/id="ruler" transform="translate\((\S+) ([^)]+)/).slice(1).map(Number)
+  const [ax,ay] = bottomLeftSvg.match(/id="north-arrow"[^>]*translate\((\S+) ([^)]+)/).slice(1).map(Number)
+  const inkWidth = Number(bottomLeftSvg.match(/data-ink-width="([^"]+)"/)[1])
+  assert.ok(Math.abs(tx+inkWidth*scale-ax)<1e-6)
+  assert.ok(Math.abs(rx+100-ax)<1e-6)
+  assert.ok(ay<ry && ry<ty)
+  assert.ok(Math.abs(297-4.2-ty-13)<1e-6)
+  renderInfo(rect)
   assert.doesNotMatch(pair,/id="logo"/)
   assert.doesNotMatch(pair,/id="map-credit"/)
   const creditMap = join(dir,'credit.json')
@@ -336,4 +346,22 @@ test('four exported files use the same transform and map ID', t => {
   assert.throws(()=>get_course_map(...files),/Invalid coordinates/)
   writeFileSync(files[3],JSON.stringify({map_id:'b',course_seed:2}))
   assert.throws(()=>get_course_map(...files),/map_id/)
+})
+test('full-width strip puts credits 5 mm inside the left frame', () => {
+  const area = {left:17.2,right:279.8,top:9,bottom:80,centerX:148.5,frameLeft:4.2}
+  const {credit,info,logo} = placeDetails(3,64,3,area,{left:17.2,right:142.2,baseline:49})
+  assert.ok(Math.abs(credit.x-9.2)<1e-6)
+  assert.ok(credit.x+64 < info.x && info.x+info.width < logo.x)
+})
+test('wide top strip places credits beside the arrow and information below the ruler', () => {
+  const area = {left:17.2,right:279.8,top:9.2,bottom:80,centerX:148.5,atTop:true}
+  const stack = {left:17.2,right:142.2,baseline:49}
+  const arrow = {left:155,right:169,bottom:45}
+  const {credit,info,logo} = placeDetails(3,64,3,area,stack,arrow)
+  assert.equal(credit.x,174)
+  assert.equal(credit.y,area.top)
+  assert.equal(info.x,area.left)
+  assert.equal(info.y,54)
+  assert.equal(logo.y,info.y)
+  assert.ok(logo.x>info.x+info.width)
 })

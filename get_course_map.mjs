@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import opentype from 'opentype.js'
 import { numberShape, placeNumber, textWidth } from './number_placement.mjs'
-import { courseInfoTop, fitTitle, placeDetails } from './logo_layout.mjs'
+import { bottomLeftLayout, courseInfoTop, fitTitle, fitsAboveTitle, placeDetails } from './logo_layout.mjs'
 
 function readPoints(path) {
   const [header, ...rows] = readFileSync(path, 'utf8').trim().split(/\r?\n/)
@@ -139,19 +139,24 @@ const barHeight = 1.9
 const rulerStroke = 0.32
 const barBottom = round(barTop-barHeight)
 
-function drawNorthArrow({edgeX,useRightEdge,heights},metrics,metresPerMm) {
+function drawNorthArrow({edgeX,useRightEdge,heights,start,end,left,right,contentX,cornerLayout,baselineGap},metrics,metresPerMm) {
   // Leg 13's visible bounds are x=11..147, y=20..285. The N starts at y=109.
   const symbolHeight = 285-20
-  const anchor = useRightEdge ? 147 : 11
   const barOffset = -barBottom+rulerStroke/2
   const nOffset = 210/metresPerMm+barOffset
-  const scale = (heights[1]+barOffset-heights[0]+metrics.bHeight*metrics.scale)/symbolHeight
-  const box = {left:edgeX+(11-anchor)*scale,right:edgeX+(147-anchor)*scale,
-    bottom:heights[1]+nOffset+(285-109)*scale}
+  const scale = (baselineGap+barOffset+metrics.bHeight*metrics.scale)/symbolHeight
+  const titleTop = heights[0]-metrics.inkHeight*metrics.scale
+  const gap = 130/metresPerMm
+  const above = !cornerLayout && fitsAboveTitle(start,end,right-left,titleTop,symbolHeight*scale,gap)
+  const anchor = !above && useRightEdge ? 147 : 11
+  const x = above ? contentX : edgeX
+  const y = cornerLayout || above ? (cornerLayout?.arrowBottom ?? titleTop-gap)-(285-109)*scale : heights[1]+nOffset
+  const box = {left:x+(11-anchor)*scale,right:x+(147-anchor)*scale,
+    bottom:y+(285-109)*scale}
   const svg = `<g id="north-arrow" fill="currentColor" role="img" aria-label="North arrow"
- data-n-offset="${nOffset}" data-bar-offset="${barOffset}"
+ data-n-offset="${nOffset}" data-bar-offset="${barOffset}" data-bottom-left="${Boolean(cornerLayout)}"
  data-b-height="${metrics.bHeight}" data-symbol-height="${symbolHeight}"
- transform="translate(${edgeX} ${heights[1]+nOffset}) scale(${scale})">
+ transform="translate(${x} ${y}) scale(${scale})">
 <g transform="translate(${-anchor} -109)">
 <path d="M78 20 145 100H94V285H66V100H11Z"/>
 <path d="M11 109 121 203V111H147V257L38 166V255H11Z"/>
@@ -272,7 +277,7 @@ function drawDetails(path,generation,course,layout,metrics,ruler,arrow,logoPosit
     baseline:ruler ? heights[1] : heights[0]
   } : null
   const {logo:box,credit,info,mode} = placeDetails(png?.ratio,creditWidth,lines.length,
-    {left:g8,right:g9,top:start+5,bottom:end-2,centerX:layout.centerX,logoInset:png?.inset},stack,arrow,logoPosition)
+    {left:g8,right:g9,top:start+5,bottom:end-2,bottomLeft:layout.cornerLayout,atTop:layout.atTop,frameLeft:layout.left,centerX:layout.centerX,logoInset:png?.inset},stack,arrow,logoPosition)
   const {x,y,width,height} = box ?? {x:0,y:0,width:0,height:0}
   const image = png ? `<image id="logo" aria-label="Logo" data-ratio="${png.ratio}" data-inset="${png.inset}" x="${x}" y="${y}" width="${width}" height="${height}" href="data:image/png;base64,${png.data}"/>` : ''
   const transform = credit ? `translate(${credit.x} ${credit.y}) scale(${credit.scale})` : 'scale(0)'
@@ -302,7 +307,7 @@ export function get_course_map(mapPath, mapMetadataPath, coursePath, courseMetad
     courseName = ''
   }
   if (typeof courseName !== 'string') throw Error('Expected courseName to be a string')
-  const {preview=false,mapLayoutColor='#dd5400',marginMetres=42,logoPosition='above'} = options
+  const {preview=false,mapLayoutColor='#dd5400',marginMetres=42,logoPosition='auto'} = options
   if (!['auto','above','beside','row'].includes(logoPosition)) throw Error('Expected logoPosition auto, above, beside or row')
   if (!Number.isFinite(marginMetres) || marginMetres < 25 || marginMetres >= 1485)
     throw Error('The margin must fit the 25 m frame and leave space inside G3.')
@@ -348,6 +353,7 @@ export function get_course_map(mapPath, mapMetadataPath, coursePath, courseMetad
   if (layout) {
     const titleWidth = metrics ? Math.min(metrics.maxWidth,layout.g9-layout.g8) : 0
     layout.centerX = width/2
+    layout.atTop = alignTop
     layout.contentX = alignRight && metrics ? layout.g9-titleWidth : layout.g8
     layout.useRightEdge = titleWidth > 0 && layout.contentX+titleWidth/2 < width/2
     layout.edgeX = layout.contentX + (layout.useRightEdge ? titleWidth : 0)
@@ -359,6 +365,13 @@ export function get_course_map(mapPath, mapMetadataPath, coursePath, courseMetad
       }
       layout.heights[0] = Math.max(layout.start,Math.min(layout.heights[0],layout.end-layout.baselineGap))
       layout.heights[1] = layout.heights[0]+layout.baselineGap
+      if (area.left === -halfWidth+marginMetres && area.bottom === -height*metresPerMm/2+marginMetres &&
+          !alignTop && layout.end-layout.start > layout.right-layout.left && layout.end-layout.start >= 115) {
+        layout.cornerLayout = bottomLeftLayout(layout.start,layout.bottom,layout.heights[0],metrics.inkHeight*metrics.scale)
+        layout.heights = [layout.cornerLayout.titleBottom,layout.cornerLayout.baseline]
+        layout.useRightEdge = true
+        layout.edgeX = layout.contentX+titleWidth
+      }
     }
   }
   const ruler = hasRuler ? drawRuler(layout,width/2) : ''
@@ -366,7 +379,7 @@ export function get_course_map(mapPath, mapMetadataPath, coursePath, courseMetad
     ? drawNorthArrow(layout,metrics,metresPerMm) : null
   const details = drawDetails(logoPath,map.generation,course,layout,metrics,ruler,northArrow?.box,logoPosition)
   const courseInfo = layout ? drawCourseInfo(courseName,courseLength,(layout.g8+layout.g9)/2,
-    courseInfoTop(layout.heights[hasRuler ? 1 : 0],northArrow?.box,details.box,
+    layout.cornerLayout?.courseTop ?? courseInfoTop(layout.heights[hasRuler ? 1 : 0],northArrow?.box,details.box,
       details.credit,details.layers?.length,details.info)) : ''
   const title = metrics ? drawTitle(layout,metrics,alignTop,alignRight) : ''
   const segments = preview && area ? segmentGuides(area,project,metresPerMm,layout) : ''

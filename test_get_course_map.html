@@ -63,7 +63,7 @@ output{font-variant-numeric:tabular-nums}
 <select id="logo-position">
   <option value="auto">Automatic</option>
   <option value="row">Horizontal row</option>
-  <option value="above" selected>Vertical stack</option>
+  <option value="above">Vertical stack</option>
   <option value="beside">Logo beside text and credits</option>
 </select>
 </div>
@@ -114,7 +114,7 @@ output{font-variant-numeric:tabular-nums}
 </div>
 <div id="preview"></div>
 <script type="module">
-import { courseInfoTop, fitTitle, placeDetails } from './logo_layout.mjs'
+import { bottomLeftLayout, courseInfoTop, fitTitle, fitsAboveTitle, placeDetails } from './logo_layout.mjs'
 const mapForm = document.querySelector('#map')
 const courseForm = document.querySelector('#course')
 const mapSeed = mapForm.querySelector('input')
@@ -258,12 +258,12 @@ function positionContent(group,x,middle,width) {
     ? start+width+Number(title.dataset.inkHeight)*factor
     : title && ruler ? fitTitle(min+(max-min)/3,min,max,Number(title.dataset.inkHeight)*factor,gap)
     : min+(max-min)/3
-  const titleBottom = Math.max(min,Math.min(max-gap,target))
-  const baseline = gap ? titleBottom+gap : min+2*(max-min)/3
+  let titleBottom = Math.max(min,Math.min(max-gap,target))
+  let baseline = gap ? titleBottom+gap : min+2*(max-min)/3
   const spacing = Number(ruler?.dataset.spacing || 0)
   let alignRight = titleWidth > 0 && contentX+titleWidth/2 < Number(ruler?.dataset.centerX)
   const arrow = preview.querySelector('#north-arrow')
-  let arrowBox, verticalArrow
+  let arrowBox, verticalArrow, cornerLayout
   if (arrow) {
     const data = arrow.dataset
     const barBottom = baseline+Number(data.barOffset)
@@ -276,7 +276,26 @@ function positionContent(group,x,middle,width) {
     const total = stackWidth+sideGap+bounds.width*arrowScale
     const mode = arrangement.value
     const horizontal = mode === 'auto' ? total <= middle : mode !== 'vertical'
-    if (horizontal) {
+    const titleTop = titleBottom-Number(title.dataset.inkHeight)*factor
+    const arrowHeight = bounds.height*arrowScale
+    if (mode === 'auto' && data.bottomLeft === 'true') {
+      cornerLayout = bottomLeftLayout(min,end,titleBottom,titleBottom-titleTop)
+      titleBottom = cornerLayout.titleBottom
+      baseline = cornerLayout.baseline
+      alignRight = true
+      const right = contentX+titleWidth
+      const bottom = cornerLayout.arrowBottom
+      arrowBox = {left:right-bounds.width*arrowScale,right,bottom}
+      symbol.setAttribute('transform','translate(-11 -20)')
+      arrow.setAttribute('transform','translate('+arrowBox.left+' '+(bottom-arrowHeight)+') scale('+arrowScale+')')
+      placement.textContent = 'Arrow and ruler above'
+    } else if (mode === 'auto' && fitsAboveTitle(min,max,middle+2*width,titleTop,arrowHeight,sideGap)) {
+      const bottom = titleTop-sideGap
+      arrowBox = {left:contentX,right:contentX+bounds.width*arrowScale,bottom}
+      symbol.setAttribute('transform',`translate(${-bounds.x} ${-bounds.y})`)
+      arrow.setAttribute('transform',`translate(${contentX} ${bottom-arrowHeight}) scale(${arrowScale})`)
+      placement.textContent = 'Arrow above'
+    } else if (horizontal) {
       // Borrow equal space from both outer segments for a forced narrow preview.
       const left = total > middle ? x+(middle-total)/2 : anchorRight ? x+middle-total : x
       alignRight = mode === 'right' || left+total/2 < Number(ruler.dataset.centerX)
@@ -312,7 +331,7 @@ function positionContent(group,x,middle,width) {
       baseline:ruler ? baseline : titleBottom
     } : null
     const {logo:box,credit:label,info:panel,mode,overflow} = placeDetails(Number(logo?.dataset.ratio),Number(credit?.dataset.width),credit?.childElementCount,
-      {left:x,right:x+middle,top:min+5,bottom:max-2,logoInset:Number(logo?.dataset.inset || 0),centerX:fullView[0]+fullView[2]/2},stack,arrowBox,logoPosition.value)
+      {left:x,right:x+middle,top:min+5,bottom:max-2,bottomLeft:cornerLayout,atTop:title?.dataset.alignTop==='true',frameLeft:Number(group.dataset.left),logoInset:Number(logo?.dataset.inset || 0),centerX:fullView[0]+fullView[2]/2},stack,arrowBox,logoPosition.value)
     // Center a lower arrow in the open space beside a stacked information group.
     if (verticalArrow && arrangement.value === 'auto' && mode === 'above' && box && box.y < arrowBox.bottom) {
       const {edgeX,nTop,arrowScale} = verticalArrow
@@ -323,7 +342,7 @@ function positionContent(group,x,middle,width) {
         arrow.setAttribute('transform',`translate(${edgeX+shift} ${nTop}) scale(${arrowScale})`)
       }
     }
-    const infoY = courseInfoTop(ruler ? baseline : titleBottom,arrowBox,box,label,credit?.childElementCount,panel)
+    const infoY = cornerLayout?.courseTop ?? courseInfoTop(ruler ? baseline : titleBottom,arrowBox,box,label,credit?.childElementCount,panel)
     courseInfo?.setAttribute('transform',`translate(${x+middle/2} ${infoY})`)
     if (info) {
       info.setAttribute('transform',`translate(${panel.x} ${panel.y})`)
@@ -357,7 +376,7 @@ const restoreDefaults = document.querySelector('#restore-defaults')
 restoreDefaults.onclick = () => {
   zoomAt(0)
   arrangement.value = 'auto'
-  logoPosition.value = 'above'
+  logoPosition.value = 'auto'
   automaticWidth = true
   layoutColor.value = [...layoutColor.options].find(option=>option.defaultSelected).value
   updateLayoutColor()

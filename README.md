@@ -48,8 +48,12 @@ The SVG embeds the PNG at its original aspect ratio, 50 mm wide.
 Use **Game information** to compare a horizontal row, a left-aligned vertical
 stack and a logo beside the explanation with credits below the explanation.
 The corresponding `logoPosition` values are `row`, `above` and `beside`.
-The default vertical stack aligns both text blocks with the L in the supplied logo.
-The optional `auto` mode compares the available space and records the selected
+The vertical stack aligns both text blocks with the L in the supplied logo.
+The default `auto` mode favors a centered row below the ruler on wide, shallow
+strips and a vertical stack in taller areas. On full-width top strips with
+enough space, credits sit near the top frame to the right of the arrow.
+The information and logo appear below the ruler, starting on the left.
+It records the selected
 arrangement in `metaData.information_layout`. In multi-column arrangements
 the logo faces the map center. The preview warns when space is tight.
 `metaData.logo_mm` gives the logo position and size in page millimetres.

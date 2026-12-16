@@ -5,7 +5,26 @@ export function placeDetails(ratio, creditWidth, rows, area, stack, arrow, posit
   const logo = ratio ? {width:50,height:50/ratio} : null
   const info = {width:60,height:14}
   const credit = rows ? {width:creditWidth,height:2+3*rows} : null
-  const modes = position === 'auto' ? ['row','beside','above'] : [position]
+  const rowWidth = info.width+(logo ? logo.width+gap : 0)+(credit ? credit.width+gap : 0)
+  const wideStrip = stack && logo && credit && right-left >= rowWidth && right-left >= 2*(bottom-top)
+  const acrossMap = wideStrip && Math.abs((left+right)/2-centerX)<0.001
+  if (acrossMap && area.atTop && arrow && (position==='auto' || position==='row')) {
+    const creditX = Math.max(stack.right,arrow.right)+gap
+    const y = stack.baseline+gap
+    // Shift the row left if the arrow is below the ruler.
+    const x = arrow.bottom <= y ? left : Math.min(left,arrow.left-logo.width-info.width-2*gap)
+    if (creditX+creditWidth <= right && x >= (area.frameLeft ?? left)) {
+      return {
+        mode:'row',
+        credit:{x:creditX,y:top,scale:1},
+        info:{x,y,...info},
+        logo:{x:x+info.width+gap,y,...logo},
+        overflow:y+Math.max(info.height,logo.height)>bottom
+      }
+    }
+  }
+  const modes = position !== 'auto' ? [position] : area.bottomLeft ? ['above'] :
+    wideStrip ? ['row'] : stack && bottom-top >= 60 ? ['above'] : ['row','beside','above']
   let best
   for (const mode of modes) {
     // Each column is a left-aligned stack, ordered from the map center out.
@@ -17,11 +36,17 @@ export function placeDetails(ratio, creditWidth, rows, area, stack, arrow, posit
     const height = Math.max(...columns.map(items=>items.reduce((h,item,i)=>
       h+item.height+(i ? item===credit ? 2 : gap : 0),0)))
     let x = left, y = top
-    if (stack) {
+    if (area.bottomLeft && mode === 'above') {
+      x = area.frameLeft+5
+      y += area.bottomLeft.shift
+    } else if (stack) {
       const start = Math.min(stack.left,arrow?.left ?? stack.left)
       const end = Math.max(stack.right,arrow?.right ?? stack.right)
       const openLeft = start-left > right-end
-      if (Math.max(start-left,right-end) >= width+gap) {
+      if (mode === 'row' && wideStrip) {
+        x = acrossMap ? (area.frameLeft ?? left)+gap : left+(right-left-width)/2
+        y = Math.max(stack.baseline,arrow?.bottom ?? 0)+gap
+      } else if (Math.max(start-left,right-end) >= width+gap) {
         x = openLeft ? left : right-width
       } else {
         x = openLeft ? right-width : left
@@ -36,7 +61,7 @@ export function placeDetails(ratio, creditWidth, rows, area, stack, arrow, posit
     const excess = Math.max(0,width-(right-left),y+height-bottom)
     const score = excess*1000+Math.max(width/(right-left),height/Math.max(1,bottom-y))
     if (best && best.score <= score) continue
-    const mirror = logo && x+width/2 < centerX
+    const mirror = logo && (mode==='row' && acrossMap || x+width/2 < centerX)
     let offset = 0
     const result = {mode,score,overflow:excess>0,info:null,logo:null,credit:null}
     columns.forEach((items,i)=>{
@@ -67,4 +92,14 @@ export function fitTitle(target,start,end,height,gap) {
   // Allow 11 mm for three credits and 2 mm above and below the details.
   const latest = end-gap-19-11-4
   return Math.max(start+height+2,Math.min(target,latest))
+}
+// Use the space above the title in tall, narrow reservations.
+export function fitsAboveTitle(top,bottom,width,titleTop,arrowHeight,gap) {
+  return bottom-top > width && titleTop-gap-arrowHeight >= top
+}
+export function bottomLeftLayout(top,bottom,target,titleHeight) {
+  const titleBottom = bottom-13
+  const baseline = titleBottom-titleHeight-13
+  const shift = baseline-Math.max(top+70,target-titleHeight-13)
+  return {baseline,titleBottom,arrowBottom:baseline-6.66-13,shift,courseTop:top+shift-10}
 }
