@@ -238,12 +238,16 @@ function generationCredit(label,generation,seed) {
 }
 
 function drawCourseInfo(name,length,x,y) {
+  const size = 13*25.4/72
+  const label = `Course length: ${Math.round(length)} m`
+  const width = Math.max(textWidth(name,size),textWidth(label,size))
   const safe = name.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
-  const heading = name ? `<text id="course-name" font-weight="bold" y="4">${safe}</text>` : ''
-  return `<g id="course-info" fill="${courseColor}" font-size="${13*25.4/72}" text-anchor="middle" transform="translate(${x} ${y})">
+  const heading = name ? `<text id="course-name" y="4">${safe}</text>` : ''
+  return `<g id="course-info" fill="${courseColor}" font-size="${size}" text-anchor="start" transform="translate(${x} ${y})">
+<g transform="translate(${-width/2} 0)">
 ${heading}
-<text id="course-length" y="${name ? 10 : 4}">Course length: ${Math.round(length)} m</text>
-</g>`
+<text id="course-length" y="${name ? 10 : 4}">${label}</text>
+</g></g>`
 }
 
 function drawDetails(path,generation,course,layout,metrics,ruler,arrow) {

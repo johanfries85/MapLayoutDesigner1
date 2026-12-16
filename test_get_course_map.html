@@ -73,12 +73,12 @@ output{font-variant-numeric:tabular-nums}
 <button type="button" data-step="1">Next course</button>
 </form>
 <div class="options">
-<label><input id="show-excluded" data-layer="excluded-boulders" type="checkbox" checked> Show excluded boulders in red</label>
-<label><input id="show-a3" data-layer="a3" type="checkbox" checked> G1 – A3 rectangle</label>
-<label><input id="show-info" data-layer="map-information" type="checkbox" checked> G2 – Map information rectangle</label>
-<label><input id="show-inset" data-layer="a3-inset" type="checkbox" checked> G3 – Inner rectangle</label>
-<label><input id="show-g8" data-layer="G8" type="checkbox" checked> G8</label>
-<label><input id="show-g9" data-layer="G9" type="checkbox" checked> G9</label>
+<label><input id="show-excluded" data-layer="excluded-boulders" type="checkbox"> Show excluded boulders in red</label>
+<label><input id="show-a3" data-layer="a3" type="checkbox"> G1 – A3 rectangle</label>
+<label><input id="show-info" data-layer="map-information" type="checkbox"> G2 – Map information rectangle</label>
+<label><input id="show-inset" data-layer="a3-inset" type="checkbox"> G3 – Inner rectangle</label>
+<label><input id="show-g8" data-layer="G8" type="checkbox"> G8</label>
+<label><input id="show-g9" data-layer="G9" type="checkbox"> G9</label>
 <button type="button" id="hide-all">Hide all</button>
 <button type="button" id="show-all">Show all</button>
 <button type="button" id="restore-defaults" disabled>Restore defaults</button>
@@ -276,11 +276,11 @@ restoreDefaults.onclick = () => {
   automaticWidth = true
   layoutColor.value = [...layoutColor.options].find(option=>option.defaultSelected).value
   updateLayoutColor()
-  setAllVisible(true)
+  setAllVisible(false)
   margin.value = margin.defaultValue
   margin.oninput()
 }
-updateVisibility()
+setAllVisible(false)
 
 function updateControls() {
   restoreDefaults.disabled = busy || margin.disabled

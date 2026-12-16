@@ -174,6 +174,7 @@ test('four exported files use the same transform and map ID', t => {
   assert.equal(named.metaData.course_name,name)
   assert.equal(named.metaData.course_length_m,Math.hypot(100,50))
   assert.match(named.svg,/id="course-info" fill="#A626FF"/)
+  assert.match(named.svg,/id="course-info"[^>]*text-anchor="start"/)
   const [,size,top] = named.svg.match(/id="course-info"[^>]*font-size="([^"]+)"[^>]*translate\(\S+ ([^)]+)\)/)
   assert.equal(Number(size),13*25.4/72)
   const panel = named.metaData.game_info_mm
