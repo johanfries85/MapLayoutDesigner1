@@ -48,6 +48,14 @@ output{font-variant-numeric:tabular-nums}
     <option value="#d1048b">Magenta</option>
   </optgroup>
 </select>
+<label for="arrangement">Layout</label>
+<select id="arrangement">
+  <option value="auto">Automatic</option>
+  <option value="vertical">Vertical</option>
+  <option value="both">Horizontal, both sides</option>
+  <option value="right">Horizontal, right side only</option>
+</select>
+<output for="arrangement"></output>
 </div>
 <div id="reminder" hidden>Using saved boulders. Remember to re-enable map generation after layout development.</div>
 
@@ -122,9 +130,13 @@ margin.oninput = () => {
   },100)
 }
 const outerWidth = document.querySelector('#outer-width')
+const arrangement = document.querySelector('#arrangement')
+const placement = document.querySelector('output[for="arrangement"]')
+arrangement.onchange = moveSegments
 const segmentSizes = document.querySelector('output[for="outer-width"]')
 let automaticWidth = true
 function moveSegments() {
+  placement.textContent = ''
   const group = preview.querySelector('#segment-guides')
   outerWidth.disabled = !group
   if (!group) {
@@ -166,7 +178,8 @@ function positionContent(group,x,middle,width) {
   const title = preview.querySelector('#map-title')
   const titleWidth = title ? Math.min(Number(title.dataset.maxWidth),middle) : 0
   const factor = title ? titleWidth/Number(title.dataset.inkWidth) : 0
-  const contentX = title?.dataset.alignRight === 'true' ? x+middle-titleWidth : x
+  const anchorRight = title?.dataset.alignRight === 'true'
+  let contentX = anchorRight ? x+middle-titleWidth : x
   const ruler = preview.querySelector('#ruler')
   const gap = Number(ruler?.dataset.baselineGap || 0)
   const target = title?.dataset.alignTop === 'true'
@@ -174,22 +187,42 @@ function positionContent(group,x,middle,width) {
     : min+(max-min)/3
   const titleBottom = Math.max(min,Math.min(max-gap,target))
   const baseline = gap ? titleBottom+gap : min+2*(max-min)/3
-  title?.setAttribute('transform','translate('+contentX+' '+titleBottom+') scale('+factor+')')
-  if (!ruler) return
-  const alignRight = titleWidth > 0 && contentX+titleWidth/2 < Number(ruler.dataset.centerX)
-  const edgeX = contentX+(alignRight ? titleWidth : 0)
-  const rulerX = alignRight ? edgeX-Number(ruler.dataset.spacing) : edgeX
-  ruler.setAttribute('transform','translate('+rulerX+' '+baseline+')')
+  const spacing = Number(ruler?.dataset.spacing || 0)
+  let alignRight = titleWidth > 0 && contentX+titleWidth/2 < Number(ruler?.dataset.centerX)
   const arrow = preview.querySelector('#north-arrow')
   if (arrow) {
     const data = arrow.dataset
     const barBottom = baseline+Number(data.barOffset)
     const bTop = titleBottom-Number(data.bHeight)*factor
     const arrowScale = (barBottom-bTop)/Number(data.symbolHeight)
-    arrow.firstElementChild.setAttribute('transform',alignRight ? 'translate(-147 -109)' : 'translate(-11 -109)')
-    const nTop = baseline+Number(data.nOffset)
-    arrow.setAttribute('transform','translate('+edgeX+' '+nTop+') scale('+arrowScale+')')
+    const symbol = arrow.firstElementChild
+    const bounds = symbol.getBBox()
+    const sideGap = 130/Number(group.dataset.metresPerMm)
+    const stackWidth = Math.max(titleWidth,spacing)
+    const total = stackWidth+sideGap+bounds.width*arrowScale
+    const mode = arrangement.value
+    const horizontal = mode === 'auto' ? total <= middle : mode !== 'vertical'
+    if (horizontal) {
+      // Borrow equal space from both outer segments for a forced narrow preview.
+      const left = total > middle ? x+(middle-total)/2 : anchorRight ? x+middle-total : x
+      alignRight = mode === 'right' || left+total/2 < Number(ruler.dataset.centerX)
+      const arrowX = alignRight ? left+stackWidth+sideGap : left
+      contentX = alignRight ? left+stackWidth-titleWidth : left+total-stackWidth
+      symbol.setAttribute('transform',`translate(${-bounds.x} ${-bounds.y})`)
+      arrow.setAttribute('transform',`translate(${arrowX} ${bTop}) scale(${arrowScale})`)
+      placement.textContent = alignRight ? 'Arrow on right' : 'Arrow on left'
+      if (total > middle+2*width) placement.textContent += ' · Too wide for layout area'
+    } else {
+      const edgeX = contentX+(alignRight ? titleWidth : 0)
+      const nTop = baseline+Number(data.nOffset)
+      symbol.setAttribute('transform',alignRight ? 'translate(-147 -109)' : 'translate(-11 -109)')
+      arrow.setAttribute('transform',`translate(${edgeX} ${nTop}) scale(${arrowScale})`)
+      placement.textContent = 'Arrow below'
+    }
   }
+  title?.setAttribute('transform','translate('+contentX+' '+titleBottom+') scale('+factor+')')
+  const rulerX = alignRight ? contentX+titleWidth-spacing : contentX
+  ruler?.setAttribute('transform','translate('+rulerX+' '+baseline+')')
 }
 const layers = document.querySelectorAll('[data-layer]')
 function updateVisibility() {
@@ -206,6 +239,7 @@ document.querySelector('#hide-all').onclick = () => setAllVisible(false)
 document.querySelector('#show-all').onclick = () => setAllVisible(true)
 const restoreDefaults = document.querySelector('#restore-defaults')
 restoreDefaults.onclick = () => {
+  arrangement.value = 'auto'
   automaticWidth = true
   layoutColor.value = [...layoutColor.options].find(option=>option.defaultSelected).value
   updateLayoutColor()

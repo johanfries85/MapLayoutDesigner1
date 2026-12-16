@@ -64,16 +64,24 @@ G8 and G9 reserve 1,000 m for the center segment when possible and split
 the remaining width equally, up to 130 m per side. Their
 shared slider adjusts both outer widths equally and preserves the proportions
 when the layout area changes. The readout shows the widths in metres.
-**Restore defaults** resets the layout sliders, color and visibility controls
+**Restore defaults** resets the layout choice, sliders, color and visibility controls
 while keeping the current map and course.
-The 1 km ruler and north arrow share the title edge nearest the map's
+In **Vertical**, the 1 km ruler and north arrow share the title edge nearest the map's
 vertical centerline. A centered title uses its left edge.
 Its top stroke sits 130 m below the bottom of the title. It remains visible
 when the guides are hidden. Slider adjustments affect the browser preview only.
 
-The N starts 210 m below the bottom edge of the ruler bar. The arrow's visible
+In this arrangement the N starts 210 m below the bottom edge of the ruler bar. The arrow's visible
 height equals the distance from that edge to the top of the title's capital B.
 The arrow appears when both the ruler and title are present.
+
+The preview's **Layout** menu defaults to **Automatic**. It uses **Horizontal, both sides**
+when the group fits between G8 and G9 and **Vertical** otherwise. Both sides places
+the arrow on the side facing the map center. **Horizontal, right side only** always
+places it on the right. The arrow sits 130 m beside the title and ruler and spans
+from the top of the B to the bottom of the ruler bar. Forced horizontal layouts
+can use the outer margins and show a warning if the group exceeds the layout width.
+These choices affect only the browser preview. The generated SVG remains vertical.
 
 The title uses the map generation seed and the Map layout color. It uses
 Segoe UI Bold from Windows when available and Arimo Bold otherwise. Reservations touching only the right of the two vertical
