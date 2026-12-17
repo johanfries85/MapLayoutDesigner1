@@ -395,3 +395,32 @@ test('wide upper-right layouts mirror the full-width top arrangement', () => {
   assert.equal(logo.y,stack.baseline+5)
   assert.equal(logo.x+logo.width+5,info.x)
 })
+test('wide lower-right corners put credits left of the arrow and logo before the explanation', () => {
+  const area = {left:139,right:403,top:224,bottom:291,centerX:210,bottomCorner:{split:true,titleBottom:280}}
+  const stack = {left:278,right:403,baseline:254}
+  const arrow = {left:248,right:265,bottom:280}
+  const {credit,info,logo} = placeDetails(3,64,3,area,stack,arrow)
+  assert.equal(credit.x+64,arrow.left-5)
+  assert.ok(arrow.right<logo.x && logo.x+logo.width<info.x)
+  assert.ok(info.y+info.height<stack.baseline)
+})
+test('short lower-left corners stack credits beneath the game information', () => {
+  const area = {left:17,right:127,top:350,bottom:414,frameLeft:4,frameRight:140,
+    bottomCorner:{right:false,shift:-15}}
+  const {logo,info,credit} = placeDetails(3,64,3,area,{right:127},{left:110})
+  assert.equal(credit.x,info.x)
+  assert.equal(credit.y,info.y+info.height+2)
+  assert.ok(logo.y+logo.height<info.y)
+})
+test('mirrored top strip keeps credits beside the arrow even beyond the left guide', () => {
+  const area = {left:92,right:280,top:9,bottom:84,centerX:148.5,atTop:true}
+  const stack = {left:155,right:280,baseline:49}
+  const arrow = {left:128,right:142,bottom:45}
+  const {credit,info,logo,overflow} = placeDetails(3,64,3,area,stack,arrow)
+  assert.equal(credit.x+64,arrow.left-5)
+  assert.equal(credit.y,area.top)
+  assert.equal(info.x+info.width,area.right)
+  assert.equal(logo.y,stack.baseline+5)
+  assert.equal(logo.x+logo.width+5,info.x)
+  assert.ok(overflow)
+})

@@ -9,7 +9,7 @@ export function placeDetails(ratio, creditWidth, rows, area, stack, arrow, posit
     const y = stack.baseline-6.66-gap-Math.max(info.height,logo?.height ?? 0)
     return {mode:'row',info:{x:stack.right-info.width,y,...info},
       logo:logo ? {x:stack.left,y,...logo} : null,
-      credit:credit ? {x:area.frameRight-gap-credit.width,y:area.bottomCorner.titleBottom-credit.height,scale:1} : null,
+      credit:credit ? {x:(arrow?.left ?? stack.left)-gap-credit.width,y:area.bottomCorner.titleBottom-credit.height,scale:1} : null,
       overflow:y<top}
   }
   const rowWidth = info.width+(logo ? logo.width+gap : 0)+(credit ? credit.width+gap : 0)
@@ -23,14 +23,14 @@ export function placeDetails(ratio, creditWidth, rows, area, stack, arrow, posit
     const span = info.width+gap+logo.width
     let x = mirrored ? right-span : left
     if (arrow.bottom > y) x = mirrored ? Math.max(x,arrow.right+gap) : Math.min(x,arrow.left-gap-span)
-    if (creditX >= left && creditX+creditWidth <= right &&
+    if ((mirrored || creditX >= left) && creditX+creditWidth <= right &&
         x >= (area.frameLeft ?? left) && x+span <= (area.frameRight ?? right)) {
       return {
         mode:'row',
         credit:{x:creditX,y:top,scale:1},
         info:{x:mirrored ? x+logo.width+gap : x,y,...info},
         logo:{x:mirrored ? x : x+info.width+gap,y,...logo},
-        overflow:y+Math.max(info.height,logo.height)>bottom
+        overflow:creditX<left || y+Math.max(info.height,logo.height)>bottom
       }
     }
   }
@@ -119,5 +119,5 @@ export function bottomCornerLayout(top,bottom,target,titleHeight,right=false,spl
   const baseline = titleBottom-titleHeight-13
   const shift = baseline-Math.max(top+70,target-titleHeight-13)
   return {right,baseline,titleBottom,arrowBottom:baseline-6.66-13,shift,split,
-    titleShift:split ? -68 : 0,courseTop:split ? top : top+shift-10}
+    courseTop:split ? top : top+shift-10}
 }

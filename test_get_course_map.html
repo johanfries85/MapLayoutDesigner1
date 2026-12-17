@@ -280,7 +280,6 @@ function positionContent(group,x,middle,width) {
     const arrowHeight = bounds.height*arrowScale
     if (mode === 'auto' && data.bottomCorner === 'true') {
       cornerLayout = bottomCornerLayout(min,end,titleBottom,titleBottom-titleTop,anchorRight,anchorRight && data.sideArrow === 'true')
-      contentX += cornerLayout.titleShift
       titleBottom = cornerLayout.titleBottom
       baseline = cornerLayout.baseline
       alignRight = !anchorRight

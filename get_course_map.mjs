@@ -370,13 +370,14 @@ export function get_course_map(mapPath, mapMetadataPath, coursePath, courseMetad
       const wideLeft = area.left === -halfWidth+marginMetres && area.right < halfWidth-marginMetres &&
         layout.right-layout.left >= 2*heightMm && layout.g9-layout.g8 >= 155
       const tallLeft = area.left === -halfWidth+marginMetres && heightMm > layout.right-layout.left && heightMm >= 115
+      const shortLeft = area.left === -halfWidth+marginMetres && area.right < halfWidth-marginMetres &&
+        heightMm < 105 && !wideLeft
       const wideRight = alignRight && heightMm < 105 && layout.right-layout.left >= 2*heightMm &&
         layout.g9-layout.g8 >= 230
       const lowerRight = alignRight && (heightMm >= 105 || wideRight)
-      if (!alignTop && area.bottom === -height*metresPerMm/2+marginMetres && (wideLeft || tallLeft || lowerRight)) {
+      if (!alignTop && area.bottom === -height*metresPerMm/2+marginMetres && (wideLeft || tallLeft || shortLeft || lowerRight)) {
         layout.cornerLayout = bottomCornerLayout(layout.start,layout.bottom,layout.heights[0],metrics.inkHeight*metrics.scale,lowerRight,wideRight)
         layout.cornerLayout.sideArrow = wideLeft || wideRight
-        layout.contentX += layout.cornerLayout.titleShift
         layout.heights = [layout.cornerLayout.titleBottom,layout.cornerLayout.baseline]
         layout.useRightEdge = !lowerRight
         layout.edgeX = layout.contentX+(lowerRight ? 0 : titleWidth)
