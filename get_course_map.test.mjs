@@ -424,3 +424,15 @@ test('mirrored top strip keeps credits beside the arrow even beyond the left gui
   assert.equal(logo.x+logo.width+5,info.x)
   assert.ok(overflow)
 })
+test('wide upper-left corners use the full-width top arrangement when credits fit', () => {
+  const area = {left:17,right:299,top:9,bottom:104,centerX:210,atTop:true}
+  const stack = {left:17,right:142,baseline:49}
+  const arrow = {left:155,right:169,bottom:45}
+  const {credit,info,logo} = placeDetails(3,64,3,area,stack,arrow)
+  assert.equal(credit.x,arrow.right+5)
+  assert.equal(credit.y,area.top)
+  assert.equal(info.x,area.left)
+  assert.equal(info.y,stack.baseline+5)
+  assert.equal(logo.x,info.x+info.width+5)
+  assert.equal(logo.y,info.y)
+})

@@ -16,7 +16,7 @@ export function placeDetails(ratio, creditWidth, rows, area, stack, arrow, posit
   const wideStrip = stack && logo && credit && right-left >= rowWidth && right-left >= 2*(bottom-top)
   const acrossMap = wideStrip && Math.abs((left+right)/2-centerX)<0.001
   const mirrored = wideStrip && !acrossMap && stack.left+stack.right > 2*centerX
-  if ((acrossMap || mirrored) && area.atTop && arrow && (position==='auto' || position==='row')) {
+  if (wideStrip && area.atTop && arrow && (position==='auto' || position==='row')) {
     const creditX = mirrored ? Math.min(stack.left,arrow.left)-gap-creditWidth : Math.max(stack.right,arrow.right)+gap
     const y = stack.baseline+gap
     // Keep the logo toward the map center and clear of a lower arrow.
