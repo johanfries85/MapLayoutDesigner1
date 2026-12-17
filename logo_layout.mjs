@@ -114,8 +114,8 @@ export function fitTitle(target,start,end,height,gap) {
 export function fitsAboveTitle(top,bottom,width,titleTop,arrowHeight,gap) {
   return bottom-top > width && titleTop-gap-arrowHeight >= top
 }
-export function bottomCornerLayout(top,bottom,target,titleHeight,right=false,split=false) {
-  const titleBottom = bottom-13
+export function bottomCornerLayout(top,bottom,target,titleHeight,right=false,split=false,outer=13) {
+  const titleBottom = bottom-outer
   const baseline = titleBottom-titleHeight-13
   const shift = baseline-Math.max(top+70,target-titleHeight-13)
   return {right,baseline,titleBottom,arrowBottom:baseline-6.66-13,shift,split,

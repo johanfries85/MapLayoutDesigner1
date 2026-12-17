@@ -279,7 +279,7 @@ function positionContent(group,x,middle,width) {
     const titleTop = titleBottom-Number(title.dataset.inkHeight)*factor
     const arrowHeight = bounds.height*arrowScale
     if (mode === 'auto' && data.bottomCorner === 'true') {
-      cornerLayout = bottomCornerLayout(min,end,titleBottom,titleBottom-titleTop,anchorRight,anchorRight && data.sideArrow === 'true')
+      cornerLayout = bottomCornerLayout(min,end,titleBottom,titleBottom-titleTop,anchorRight,anchorRight && data.sideArrow === 'true',width)
       titleBottom = cornerLayout.titleBottom
       baseline = cornerLayout.baseline
       alignRight = !anchorRight

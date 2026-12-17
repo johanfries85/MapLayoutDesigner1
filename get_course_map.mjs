@@ -367,16 +367,14 @@ export function get_course_map(mapPath, mapMetadataPath, coursePath, courseMetad
       layout.heights[0] = Math.max(layout.start,Math.min(layout.heights[0],layout.end-layout.baselineGap))
       layout.heights[1] = layout.heights[0]+layout.baselineGap
       const heightMm = layout.end-layout.start
-      const wideLeft = area.left === -halfWidth+marginMetres && area.right < halfWidth-marginMetres &&
-        layout.right-layout.left >= 2*heightMm && layout.g9-layout.g8 >= 155
-      const tallLeft = area.left === -halfWidth+marginMetres && heightMm > layout.right-layout.left && heightMm >= 115
-      const shortLeft = area.left === -halfWidth+marginMetres && area.right < halfWidth-marginMetres &&
-        heightMm < 105 && !wideLeft
+      const lowerLeft = area.left === -halfWidth+marginMetres && area.right < halfWidth-marginMetres
+      const wideLeft = lowerLeft && layout.right-layout.left >= 2*heightMm && layout.g9-layout.g8 >= 155
       const wideRight = alignRight && heightMm < 105 && layout.right-layout.left >= 2*heightMm &&
         layout.g9-layout.g8 >= 230
-      const lowerRight = alignRight && (heightMm >= 105 || wideRight)
-      if (!alignTop && area.bottom === -height*metresPerMm/2+marginMetres && (wideLeft || tallLeft || shortLeft || lowerRight)) {
-        layout.cornerLayout = bottomCornerLayout(layout.start,layout.bottom,layout.heights[0],metrics.inkHeight*metrics.scale,lowerRight,wideRight)
+      const lowerRight = alignRight
+      if (!alignTop && area.bottom === -height*metresPerMm/2+marginMetres && (lowerLeft || lowerRight)) {
+        layout.cornerLayout = bottomCornerLayout(layout.start,layout.bottom,layout.heights[0],
+          metrics.inkHeight*metrics.scale,lowerRight,wideRight,layout.outerMetres/metresPerMm)
         layout.cornerLayout.sideArrow = wideLeft || wideRight
         layout.heights = [layout.cornerLayout.titleBottom,layout.cornerLayout.baseline]
         layout.useRightEdge = !lowerRight
