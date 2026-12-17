@@ -96,6 +96,7 @@ function informationLayout(info,project,metresPerMm) {
   const [right,bottom] = project([info.right,info.bottom])
   const spacing = 1000/metresPerMm
   const layoutWidth = info.right - info.left
+  const aspectRatio = layoutWidth/(info.top-info.bottom)
   const outerMetres = Math.max(0, Math.min(130, (layoutWidth - 1000) / 2))
   const outer = outerMetres/metresPerMm
   const g8 = left+outer, g9 = right-outer
@@ -105,7 +106,7 @@ function informationLayout(info,project,metresPerMm) {
   const start = top + (corner?.y===info.top ? cut : 0)
   const end = bottom - (corner?.y===info.bottom ? cut : 0)
   const heights = [1,2].map(n=>round(start+(end-start)*n/3))
-  return {left,right,top,bottom,spacing,outerMetres,g8,g9,corner,radius,heights,start,end}
+  return {aspectRatio,left,right,top,bottom,spacing,outerMetres,g8,g9,corner,radius,heights,start,end}
 }
 
 let titleFont
@@ -139,7 +140,7 @@ const barHeight = 1.9
 const rulerStroke = 0.32
 const barBottom = round(barTop-barHeight)
 
-function drawNorthArrow({edgeX,useRightEdge,heights,start,end,left,right,contentX,cornerLayout,baselineGap},metrics,metresPerMm,shift=0) {
+function drawNorthArrow({edgeX,useRightEdge,heights,start,aspectRatio,contentX,cornerLayout,baselineGap},metrics,metresPerMm,shift=0) {
   // Leg 13's visible bounds are x=11..147, y=20..285. The N starts at y=109.
   const symbolHeight = 285-20
   const barOffset = -barBottom+rulerStroke/2
@@ -148,7 +149,7 @@ function drawNorthArrow({edgeX,useRightEdge,heights,start,end,left,right,content
   const scale = sideArrow ? (heights[0]-heights[1]+barTop+rulerStroke/2)/symbolHeight : (baselineGap+barOffset+metrics.bHeight*metrics.scale)/symbolHeight
   const titleTop = heights[0]-metrics.inkHeight*metrics.scale
   const gap = 130/metresPerMm
-  const above = !cornerLayout && fitsAboveTitle(start,end,right-left,titleTop,symbolHeight*scale,gap)
+  const above = !cornerLayout && fitsAboveTitle(start,aspectRatio,titleTop,symbolHeight*scale,gap)
   const anchor = !sideArrow && !above && useRightEdge ? 147 : 11
   const x = cornerLayout?.split ? edgeX-gap-136*scale : sideArrow ? edgeX+gap : above ? contentX : edgeX+shift
   const y = sideArrow ? heights[0]-(285-109)*scale : cornerLayout || above ? (cornerLayout?.arrowBottom ?? titleTop-gap)-(285-109)*scale : heights[1]+nOffset
@@ -197,7 +198,7 @@ function segmentGuides(area,project,metresPerMm,layout) {
 </g>`
   })
   return `<defs><clipPath id="layout-clip"><path d="${informationPath(area,project,metresPerMm)}"/></clipPath></defs>
-<g id="segment-guides" clip-path="url(#layout-clip)" data-left="${left}" data-right="${right}" data-metres-per-mm="${metresPerMm}" data-default-width="${outerMetres}" data-radius="${layout.radius}" data-top="${layout.corner?.y===area.top}">
+<g id="segment-guides" clip-path="url(#layout-clip)" data-left="${left}" data-right="${right}" data-aspect-ratio="${layout.aspectRatio}" data-metres-per-mm="${metresPerMm}" data-default-width="${outerMetres}" data-radius="${layout.radius}" data-top="${layout.corner?.y===area.top}">
 ${lines.join('\n')}
 </g>`
 }
@@ -277,7 +278,7 @@ function drawDetails(png,generation,course,layout,metrics,ruler,arrow,logoPositi
     baseline:ruler ? heights[1] : heights[0]
   } : null
   const {logo:box,credit,info,mode,arrowShift} = placeDetails(png?.ratio,creditWidth,lines.length,
-    {left:g8,right:g9,top:start+5,bottom:end-2,bottomCorner:layout.cornerLayout,atTop:layout.atTop,frameLeft:layout.left,frameRight:layout.right,centerX:layout.centerX,logoInset:png?.inset},stack,arrow,logoPosition)
+    {aspectRatio:layout.aspectRatio,left:g8,right:g9,top:start+5,bottom:end-2,bottomCorner:layout.cornerLayout,atTop:layout.atTop,frameLeft:layout.left,frameRight:layout.right,centerX:layout.centerX,logoInset:png?.inset},stack,arrow,logoPosition)
   const {x,y,width,height} = box ?? {x:0,y:0,width:0,height:0}
   const image = png ? `<image id="logo" aria-label="Logo" data-ratio="${png.ratio}" data-inset="${png.inset}" x="${x}" y="${y}" width="${width}" height="${height}" href="data:image/png;base64,${png.data}"/>` : ''
   const transform = credit ? `translate(${credit.x} ${credit.y}) scale(${credit.scale})` : 'scale(0)'
@@ -343,6 +344,7 @@ export function get_course_map(mapPath, mapMetadataPath, coursePath, courseMetad
   const metrics = layout && measureTitle(layout,map.generation?.seed,metresPerMm)
   const alignTop = info?.top === height*metresPerMm/2
   const halfWidth = width*metresPerMm/2
+  // Vertical strips use their top corner. Horizontal strips anchor on the left.
   const alignRight = info?.right === halfWidth && info.left > -halfWidth
   if (metrics && alignTop) {
     const bottom = inset + layout.outerMetres/metresPerMm + metrics.inkHeight*metrics.scale
@@ -356,7 +358,7 @@ export function get_course_map(mapPath, mapMetadataPath, coursePath, courseMetad
     layout.centerX = width/2
     layout.atTop = alignTop
     layout.contentX = alignRight && metrics ? layout.g9-titleWidth : layout.g8
-    layout.useRightEdge = titleWidth > 0 && layout.contentX+titleWidth/2 < width/2
+    layout.useRightEdge = titleWidth > 0 && layout.contentX+titleWidth/2 < layout.centerX
     layout.edgeX = layout.contentX + (layout.useRightEdge ? titleWidth : 0)
     layout.baselineGap = metrics ? 130/metresPerMm + barTop + rulerStroke/2 : 0
     if (metrics && hasRuler) {
@@ -367,9 +369,9 @@ export function get_course_map(mapPath, mapMetadataPath, coursePath, courseMetad
       layout.heights[0] = Math.max(layout.start,Math.min(layout.heights[0],layout.end-layout.baselineGap))
       layout.heights[1] = layout.heights[0]+layout.baselineGap
       const heightMm = layout.end-layout.start
-      const lowerLeft = area.left === -halfWidth+marginMetres && area.right < halfWidth-marginMetres
-      const wideLeft = lowerLeft && layout.right-layout.left >= 2*heightMm && layout.g9-layout.g8 >= 155
-      const wideRight = alignRight && heightMm < 105 && layout.right-layout.left >= 2*heightMm &&
+      const lowerLeft = area.left === -halfWidth+marginMetres
+      const wideLeft = lowerLeft && layout.aspectRatio >= 2 && layout.g9-layout.g8 >= 155
+      const wideRight = alignRight && heightMm < 105 && layout.aspectRatio >= 2 &&
         layout.g9-layout.g8 >= 230
       const lowerRight = alignRight
       if (!alignTop && area.bottom === -height*metresPerMm/2+marginMetres && (lowerLeft || lowerRight)) {
@@ -382,7 +384,7 @@ export function get_course_map(mapPath, mapMetadataPath, coursePath, courseMetad
       }
     }
   }
-  const ruler = hasRuler ? drawRuler(layout,width/2) : ''
+  const ruler = hasRuler ? drawRuler(layout,layout.centerX) : ''
   let northArrow = hasRuler && metrics
     ? drawNorthArrow(layout,metrics,metresPerMm) : null
   const details = drawDetails(png,map.generation,course,layout,metrics,ruler,northArrow?.box,logoPosition)

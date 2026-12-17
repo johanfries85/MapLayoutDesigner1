@@ -239,6 +239,7 @@ outerWidth.oninput = () => {
 }
 function positionContent(group,x,middle,width) {
   const {radius,top} = group.dataset
+  const aspectRatio = Number(group.dataset.aspectRatio)
   const r = Number(radius)
   const offset = Math.max(0,r-width)
   const cut = r-Math.sqrt(Math.max(0,r*r-offset*offset))
@@ -292,7 +293,7 @@ function positionContent(group,x,middle,width) {
       symbol.setAttribute('transform','translate(-11 -20)')
       arrow.setAttribute('transform','translate('+arrowBox.left+' '+(bottom-bounds.height*arrowScale)+') scale('+arrowScale+')')
       placement.textContent = cornerLayout.split ? 'Ruler above, arrow on left' : cornerLayout.sideArrow ? 'Ruler above · Arrow on right' : 'Arrow and ruler above'
-    } else if (mode === 'auto' && fitsAboveTitle(min,max,middle+2*width,titleTop,arrowHeight,sideGap)) {
+    } else if (mode === 'auto' && fitsAboveTitle(min,aspectRatio,titleTop,arrowHeight,sideGap)) {
       const bottom = titleTop-sideGap
       arrowBox = {left:contentX,right:contentX+bounds.width*arrowScale,bottom}
       symbol.setAttribute('transform',`translate(${-bounds.x} ${-bounds.y})`)
@@ -334,7 +335,7 @@ function positionContent(group,x,middle,width) {
       baseline:ruler ? baseline : titleBottom
     } : null
     const {logo:box,credit:label,info:panel,mode,overflow,arrowShift} = placeDetails(Number(logo?.dataset.ratio),Number(credit?.dataset.width),credit?.childElementCount,
-      {left:x,right:x+middle,top:min+5,bottom:max-2,bottomCorner:cornerLayout,atTop:title?.dataset.alignTop==='true',frameLeft:Number(group.dataset.left),frameRight:Number(group.dataset.right),logoInset:Number(logo?.dataset.inset || 0),centerX:fullView[0]+fullView[2]/2},stack,arrowBox,logoPosition.value)
+      {aspectRatio,left:x,right:x+middle,top:min+5,bottom:max-2,bottomCorner:cornerLayout,atTop:title?.dataset.alignTop==='true',frameLeft:Number(group.dataset.left),frameRight:Number(group.dataset.right),logoInset:Number(logo?.dataset.inset || 0),centerX:Number(ruler?.dataset.centerX ?? fullView[0]+fullView[2]/2)},stack,arrowBox,logoPosition.value)
     if (arrowShift) {
       const original = arrow.getAttribute('transform')
       arrow.setAttribute('transform','translate('+arrowShift+' 0) '+original)

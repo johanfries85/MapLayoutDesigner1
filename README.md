@@ -49,6 +49,9 @@ Use **Game information** to compare a horizontal row, a left-aligned vertical
 stack and a logo beside the explanation with credits below the explanation.
 The corresponding `logoPosition` values are `row`, `above` and `beside`.
 The vertical stack aligns both text blocks with the L in the supplied logo.
+Aspect ratios use the full layout width and height before guide offsets,
+padding and rounded corner adjustments. A width at least twice the height
+qualifies as wide. Individual objects still use the available interior space.
 The default `auto` mode favors a centered row below the ruler on wide, shallow
 strips and a vertical stack in taller areas. On full-width top strips with
 enough space, credits sit near the top frame to the right of the arrow.
@@ -128,8 +131,9 @@ can use the outer margins and show a warning if the group exceeds the layout wid
 These choices affect only the browser preview. The generated SVG remains vertical.
 
 The title uses the map generation seed and the Map layout color. It uses
-Segoe UI Bold from Windows when available and Arimo Bold otherwise. Reservations touching only the right of the two vertical
-paper edges align the title to G9. All others start at G8. The title spans the distance from G8
+Segoe UI Bold from Windows when available and Arimo Bold otherwise. Right-hand corners
+align the title to G9. All others start at G8. Vertical strips use the top corner on their own side.
+Horizontal strips use the left corner on their own edge. The title spans the distance from G8
 to G9 up to a maximum width of 1,250 m.
 When the reserved area touches the top of G1, the title's top gap from G3
 matches the outer segment width when space allows.

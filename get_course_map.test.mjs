@@ -305,8 +305,15 @@ test('four exported files use the same transform and map ID', t => {
   assert.ok(adjusted.svg.includes('<clipPath id="layout-clip"><path d="M410 158.5'))
   assert.ok(adjusted.svg.includes('id="map-information" d="M420 158.5'))
   assert.ok(adjusted.svg.includes('data-align-top="false"'))
-  for (const top of [-100,1485]) {
-    const svg = renderInfo({left:150,right:2100,top,bottom:-1485})
+  const leftStrip = renderInfo({left:-2100,right:-150,top:1485,bottom:-1485})
+  assert.ok(leftStrip.includes('data-align-right="false" data-align-top="true"'))
+  checkArrow(leftStrip,true)
+  const bottomStrip = renderInfo({left:-2100,right:2100,top:-600,bottom:-1485})
+  assert.ok(bottomStrip.includes('data-align-right="false" data-align-top="false"'))
+  assert.ok(bottomStrip.includes('translate(17.2 279.8)'))
+  assert.match(bottomStrip,/data-side-arrow="true"[^>]*data-bottom-corner="true"/)
+  for (const [top,bottom] of [[-100,-1485],[1485,0],[1485,-1485]]) {
+    const svg = renderInfo({left:150,right:2100,top,bottom})
     const [,ink,x,scale] = svg.match(/data-align-right="true"[^>]*data-ink-width="([^"]+)" transform="translate\((\S+) [^)]+\) scale\(([^)]+)\)/)
     assert.ok(Math.abs(Number(x)+ink*scale-(420-4.2-13))<1e-6)
     assert.ok(svg.includes('id="ruler" transform="translate('+x+' '))
@@ -450,4 +457,27 @@ test('wide upper-left corners use the full-width top arrangement when credits fi
   assert.equal(info.y,stack.baseline+5)
   assert.equal(logo.x,info.x+info.width+5)
   assert.equal(logo.y,info.y)
+})
+test('wide upper-left corners keep credits beside the arrow beyond G9', () => {
+  const area = {left:17.2,right:226.684,top:9.2,bottom:91,centerX:210,atTop:true}
+  const stack = {left:17.2,right:142.2,baseline:49.44}
+  const arrow = {left:155.2,right:169.12,bottom:45}
+  const {credit,info,logo,overflow} = placeDetails(3,63.82,3,area,stack,arrow)
+  assert.equal(credit.x,arrow.right+5)
+  assert.equal(credit.y,area.top)
+  assert.ok(credit.x+63.82>area.right && overflow)
+  assert.equal(info.x,area.left)
+  assert.equal(info.y,stack.baseline+5)
+  assert.equal(logo.y,info.y)
+})
+test('full layout ratio selects a wide arrangement even when the inset ratio is below two', () => {
+  const area = {left:17.2,right:243.32,top:9.2,bottom:122.59,centerX:210,atTop:true,
+    aspectRatio:2521.24/1216.55}
+  const stack = {left:17.2,right:142.2,baseline:49.44}
+  const arrow = {left:155.2,right:169.12,bottom:45}
+  assert.ok(area.right-area.left < 2*(area.bottom-area.top))
+  const {mode,credit,info} = placeDetails(3,64,3,area,stack,arrow)
+  assert.equal(mode,'row')
+  assert.equal(credit.x,arrow.right+5)
+  assert.equal(info.y,stack.baseline+5)
 })

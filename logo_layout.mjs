@@ -13,7 +13,8 @@ export function placeDetails(ratio, creditWidth, rows, area, stack, arrow, posit
       overflow:y<top}
   }
   const rowWidth = info.width+(logo ? logo.width+gap : 0)+(credit ? credit.width+gap : 0)
-  const wideStrip = stack && logo && credit && right-left >= rowWidth && right-left >= 2*(bottom-top)
+  const aspectRatio = area.aspectRatio ?? (right-left)/(bottom-top)
+  const wideStrip = stack && logo && credit && right-left >= rowWidth && aspectRatio >= 2
   const acrossMap = wideStrip && Math.abs((left+right)/2-centerX)<0.001
   const mirrored = wideStrip && !acrossMap && stack.left+stack.right > 2*centerX
   if (wideStrip && area.atTop && arrow && (position==='auto' || position==='row')) {
@@ -23,14 +24,14 @@ export function placeDetails(ratio, creditWidth, rows, area, stack, arrow, posit
     const span = info.width+gap+logo.width
     let x = mirrored ? right-span : left
     if (arrow.bottom > y) x = mirrored ? Math.max(x,arrow.right+gap) : Math.min(x,arrow.left-gap-span)
-    if ((mirrored || creditX >= left) && creditX+creditWidth <= right &&
-        x >= (area.frameLeft ?? left) && x+span <= (area.frameRight ?? right)) {
+    // Credits may cross G8 or G9 without forcing the group into a single row.
+    if (x >= (area.frameLeft ?? left) && x+span <= (area.frameRight ?? right)) {
       return {
         mode:'row',
         credit:{x:creditX,y:top,scale:1},
         info:{x:mirrored ? x+logo.width+gap : x,y,...info},
         logo:{x:mirrored ? x : x+info.width+gap,y,...logo},
-        overflow:creditX<left || y+Math.max(info.height,logo.height)>bottom
+        overflow:creditX<left || creditX+creditWidth>right || y+Math.max(info.height,logo.height)>bottom
       }
     }
   }
@@ -111,8 +112,8 @@ export function fitTitle(target,start,end,height,gap) {
   return Math.max(start+height+2,Math.min(target,latest))
 }
 // Use the space above the title in tall, narrow reservations.
-export function fitsAboveTitle(top,bottom,width,titleTop,arrowHeight,gap) {
-  return bottom-top > width && titleTop-gap-arrowHeight >= top
+export function fitsAboveTitle(top,aspectRatio,titleTop,arrowHeight,gap) {
+  return aspectRatio < 1 && titleTop-gap-arrowHeight >= top
 }
 export function bottomCornerLayout(top,bottom,target,titleHeight,right=false,split=false,outer=13) {
   const titleBottom = bottom-outer
