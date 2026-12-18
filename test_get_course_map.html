@@ -104,11 +104,14 @@ output{font-variant-numeric:tabular-nums}
 <label for="ruler-separation">rulerSeparationFactor</label>
 <input id="ruler-separation" type="range" min="0" max="2" step="0.01" value="0.75" disabled>
 <output for="ruler-separation"></output>
+<label for="north-arrow-scale">northArrowScaleFactor</label>
+<input id="north-arrow-scale" type="range" min="0.1" max="2" step="0.01" value="1.3" disabled>
+<output for="north-arrow-scale"></output>
 <label for="arrow-separation">horzArrowSepFactor</label>
 <input id="arrow-separation" type="range" min="0" max="2" step="0.01" value="1" disabled>
 <output for="arrow-separation"></output>
 <label for="vertical-arrow-y">vertArrowVertSpaceSepFactor</label>
-<input id="vertical-arrow-y" type="range" min="0" max="3" step="0.01" value="0.75" disabled>
+<input id="vertical-arrow-y" type="range" min="0" max="3" step="0.01" value="1.04" disabled>
 <output for="vertical-arrow-y"></output>
 <label for="vertical-arrow-x">vertArrowHorzSpaceSepFactor</label>
 <input id="vertical-arrow-x" type="range" min="0" max="3" step="0.01" value="1" disabled>
@@ -211,6 +214,9 @@ document.querySelector('#hide-layouts').onclick = () => setAllLayouts(false)
 const titleHeight = document.querySelector('#title-height')
 const separation = document.querySelector('#separation')
 const rulerSeparation = document.querySelector('#ruler-separation')
+const northArrowScaleFactor = document.querySelector('#north-arrow-scale')
+const arrowScaleDefaults = {vertical:northArrowScaleFactor.defaultValue, horizontal:'1.15', intermediate:'1.25'}
+const arrowScales = {...arrowScaleDefaults}
 const arrowSeparation = document.querySelector('#arrow-separation')
 const verticalArrowY = document.querySelector('#vertical-arrow-y')
 const verticalArrowX = document.querySelector('#vertical-arrow-x')
@@ -293,7 +299,7 @@ function updateCorners() {
   const arrowGap = h*arrowSeparation.valueAsNumber/metresPerMm
   const gapY = h*verticalArrowY.valueAsNumber/metresPerMm
   const gapX = h*verticalArrowX.valueAsNumber/metresPerMm
-  for (const slider of [verticalArrowY,verticalArrowX]) {
+  for (const slider of [verticalArrowY,verticalArrowX,northArrowScaleFactor]) {
     document.querySelector(`output[for="${slider.id}"]`).value = slider.valueAsNumber.toFixed(2)
   }
   document.querySelector('output[for="arrow-separation"]').value = arrowSeparation.valueAsNumber.toFixed(2)
@@ -353,14 +359,20 @@ function updateCorners() {
     let arrowX, arrowY
     if (disposition.value === 'vertical') {
       arrowY = row === 'top' ? barEdge+gapY : barEdge-gapY-arrowHeight
+      if (row === 'bottom') arrowY += 50/metresPerMm
       arrowX = column === 'left' ? blockInnerEdge+gapX : blockInnerEdge-gapX-symbol.width*scale
+      if (row === 'top' && column === 'left') arrowX -= 25/metresPerMm
     } else {
       arrowY = y === top ? y : y+h/metresPerMm-arrowHeight
       arrowX = x === left
         ? rulerX+Number(ruler.dataset.spacing)+arrowGap
         : rulerX-arrowGap-symbol.width*scale
     }
-    arrow.setAttribute('transform',`translate(${arrowX} ${arrowY}) scale(${scale}) translate(${-symbol.x} ${-symbol.y})`)
+    // Keep the two edges facing the map corner fixed as the artwork scales.
+    const renderScale = scale*northArrowScaleFactor.valueAsNumber
+    const renderX = arrowX+(column === 'right' ? symbol.width*(scale-renderScale) : 0)
+    const renderY = arrowY+(row === 'bottom' ? symbol.height*(scale-renderScale) : 0)
+    arrow.setAttribute('transform',`translate(${renderX} ${renderY}) scale(${renderScale}) translate(${-symbol.x} ${-symbol.y})`)
     if (textBlock && disposition.value === 'horizontal') {
       const fromLeft = column === 'left', fromTop = row === 'top'
       const edge = fromLeft ? x : x+width/metresPerMm
@@ -372,9 +384,17 @@ function updateCorners() {
     }
   }
 }
-disposition.onchange = nameOffset.onchange = updateCorners
+disposition.onchange = () => {
+  northArrowScaleFactor.value = arrowScales[disposition.value]
+  refreshCorners()
+}
+nameOffset.onchange = updateCorners
 verticalArrowY.oninput = verticalArrowX.oninput = updateCorners
 revisionSeparation.oninput = blockSeparation.oninput = updateCorners
+northArrowScaleFactor.oninput = () => {
+  arrowScales[disposition.value] = northArrowScaleFactor.value
+  updateCorners()
+}
 arrowSeparation.oninput = titleHeight.oninput = rulerSeparation.oninput = separation.oninput = updateCorners
 function updateLayoutColor() {
   document.querySelector('#swatch').style.backgroundColor = layoutColor.value
@@ -423,6 +443,8 @@ restoreDefaults.onclick = () => {
   for (const toggle of cornerToggles) toggle.checked = true
   blockSeparation.value = blockSeparation.defaultValue
   revisionSeparation.value = revisionSeparation.defaultValue
+  Object.assign(arrowScales,arrowScaleDefaults)
+  northArrowScaleFactor.value = arrowScales[disposition.value]
   arrowSeparation.value = arrowSeparation.defaultValue
   verticalArrowY.value = verticalArrowY.defaultValue
   verticalArrowX.value = verticalArrowX.defaultValue
@@ -476,6 +498,7 @@ function displayMap(source,seed) {
   textBlock = prepareTextBlock(preview.firstElementChild)
   blockSeparation.disabled = !textBlock
   revisionSeparation.disabled = !textBlock?.credits
+  northArrowScaleFactor.disabled = false
   arrowSeparation.disabled = false
   verticalArrowY.disabled = verticalArrowX.disabled = !textBlock
   preview.querySelectorAll('#map-title,#north-arrow,#logo,#game-info,#credits,#course-info').forEach(node=>node.remove())
