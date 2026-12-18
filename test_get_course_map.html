@@ -96,7 +96,7 @@ output{font-variant-numeric:tabular-nums}
   <option value="intermediate">Intermediate</option>
 </select>
 <label for="title-height">H · Title height</label>
-<input id="title-height" type="range" min="1" max="200" step="0.1" value="100" disabled>
+<input id="title-height" type="range" min="1" max="200" step="0.1" value="200" disabled>
 <output for="title-height"></output>
 <label for="separation">frameSeparationFactor</label>
 <input id="separation" type="range" min="0" max="2" step="0.01" value="0.55" disabled>
@@ -122,6 +122,14 @@ output{font-variant-numeric:tabular-nums}
 <label for="revision-separation">horzRevTextSepeationFactor</label>
 <input id="revision-separation" type="range" min="0" max="3" step="0.01" value="0.4" disabled>
 <output for="revision-separation"></output>
+<span id="course-gaps">
+<label for="course-gap-y">courseInfoSepVertScaleFactor</label>
+<input id="course-gap-y" type="range" min="0" max="3" step="0.01" value="1.3" disabled>
+<output for="course-gap-y"></output>
+<label for="course-gap-x">courseInfoSepHorzScaleFactor</label>
+<input id="course-gap-x" type="range" min="0" max="3" step="0.01" value="0.45" disabled>
+<output for="course-gap-x"></output>
+</span>
 <output id="dimensions"></output>
 </div>
 </header>
@@ -223,6 +231,35 @@ const verticalArrowX = document.querySelector('#vertical-arrow-x')
 const blockSeparation = document.querySelector('#block-separation')
 const revisionSeparation = document.querySelector('#revision-separation')
 let rulerTemplate, arrowTemplate, textBlock
+const sharedGaps = document.querySelector('#course-gaps')
+function createGaps(row,vertical,horizontal) {
+  const group = sharedGaps.cloneNode(true)
+  group.id += '-'+row
+  for (const [index,input] of group.querySelectorAll('input').entries()) {
+    input.id += '-'+row
+    input.defaultValue = [vertical,horizontal][index]
+    input.value = input.defaultValue
+    input.previousElementSibling.htmlFor = input.id
+    input.nextElementSibling.setAttribute('for',input.id)
+  }
+  if (row !== 'Horizontal') group.prepend(row+' corners · ')
+  sharedGaps.before(group)
+  return group
+}
+const courseGaps = {
+  top:createGaps('Top',0.87,1.45),
+  bottom:createGaps('Bottom',0.28,1.68),
+  horizontal:createGaps('Horizontal',0.55,1.14),
+  intermediate:sharedGaps
+}
+const gapSliders = document.querySelectorAll('input[id^="course-gap-"]')
+function showCourseGaps() {
+  for (const [key,group] of Object.entries(courseGaps)) {
+    group.hidden = disposition.value === 'vertical' ? !['top','bottom'].includes(key) : key !== disposition.value
+  }
+}
+showCourseGaps()
+let courseTemplate, courseBounds
 
 function prepareTextBlock(svg) {
   const logo = svg.querySelector('#logo')
@@ -280,9 +317,12 @@ function updateCorners() {
   const frame = svg.querySelector('#a3-inset')
   const {title,d,x1,y2,inkWidth,inkHeight} = loadedMap.titles[nameOffset.value]
   const metresPerMm = 10 // 1:10,000
+  const atMaximum = titleHeight.value === titleHeight.max
   titleHeight.min = Math.ceil(1000*inkHeight/inkWidth*10)/10
   titleHeight.max = Math.floor(1250*inkHeight/inkWidth*10)/10
-  const h = titleHeight.valueAsNumber
+  if (atMaximum) titleHeight.value = titleHeight.max
+  // Use the exact width limit at the endpoint, independent of slider rounding.
+  const h = titleHeight.value === titleHeight.max ? 1250*inkHeight/inkWidth : titleHeight.valueAsNumber
   const clearance = h*separation.valueAsNumber
   const gap = h*rulerSeparation.valueAsNumber/metresPerMm
   document.querySelector('output[for="ruler-separation"]').value = rulerSeparation.valueAsNumber.toFixed(2)
@@ -299,7 +339,8 @@ function updateCorners() {
   const arrowGap = h*arrowSeparation.valueAsNumber/metresPerMm
   const gapY = h*verticalArrowY.valueAsNumber/metresPerMm
   const gapX = h*verticalArrowX.valueAsNumber/metresPerMm
-  for (const slider of [verticalArrowY,verticalArrowX,northArrowScaleFactor]) {
+  showCourseGaps()
+  for (const slider of [verticalArrowY,verticalArrowX,northArrowScaleFactor,...gapSliders]) {
     document.querySelector(`output[for="${slider.id}"]`).value = slider.valueAsNumber.toFixed(2)
   }
   document.querySelector('output[for="arrow-separation"]').value = arrowSeparation.valueAsNumber.toFixed(2)
@@ -307,10 +348,14 @@ function updateCorners() {
   const revisionGap = h*revisionSeparation.valueAsNumber/metresPerMm
   document.querySelector('output[for="revision-separation"]').value = revisionSeparation.valueAsNumber.toFixed(2)
   document.querySelector('output[for="block-separation"]').value = blockSeparation.valueAsNumber.toFixed(2)
-  svg.querySelectorAll('.corner-title,.corner-ruler,.corner-arrow,.corner-block').forEach(node=>node.remove())
+  svg.querySelectorAll('.corner-title,.corner-ruler,.corner-arrow,.corner-block,.corner-course').forEach(node=>node.remove())
   for (const toggle of cornerToggles) {
     if (!toggle.checked) continue
     const [row,column] = toggle.dataset.corner.split('-')
+    const gaps = courseGaps[disposition.value === 'vertical' ? row : disposition.value]
+    const [vertical,horizontal] = gaps.querySelectorAll('input')
+    const courseDX = h*horizontal.valueAsNumber/metresPerMm
+    const courseDY = h*vertical.valueAsNumber/metresPerMm
     const x = column === 'left' ? left : right
     const y = row === 'top' ? top : bottom
     const path = document.createElementNS(svg.namespaceURI,'path')
@@ -334,13 +379,15 @@ function updateCorners() {
       : y-gap-(bounds.y+bounds.height)-stroke/2
     ruler.setAttribute('transform',`translate(${rulerX} ${rulerY})`)
     const barEdge = row === 'top' ? rulerY+bounds.y+bounds.height+stroke/2 : rulerY+bounds.y-stroke/2
-    let blockInnerEdge
+    const fromLeft = column === 'left', fromTop = row === 'top'
+    let blockInnerEdge, courseEdgeY
     if (textBlock && disposition.value !== 'horizontal') {
       const block = textBlock.group.cloneNode(true)
       const box = textBlock.bounds
       const blockX = x === left ? left : right+width/metresPerMm-box.width
       blockInnerEdge = column === 'left' ? blockX+box.width : blockX
       const blockY = row === 'top' ? barEdge+blockGap : barEdge-blockGap-box.height
+      courseEdgeY = fromTop ? blockY+box.height : blockY
       block.setAttribute('transform',`translate(${blockX} ${blockY-box.y})`)
       svg.append(block)
     }
@@ -374,13 +421,30 @@ function updateCorners() {
     const renderY = arrowY+(row === 'bottom' ? symbol.height*(scale-renderScale) : 0)
     arrow.setAttribute('transform',`translate(${renderX} ${renderY}) scale(${renderScale}) translate(${-symbol.x} ${-symbol.y})`)
     if (textBlock && disposition.value === 'horizontal') {
-      const fromLeft = column === 'left', fromTop = row === 'top'
       const edge = fromLeft ? x : x+width/metresPerMm
       const rowEdge = fromTop ? arrowY+arrowHeight+blockGap+15/metresPerMm : arrowY-blockGap
       const revisionInset = 0.6*inset
       const frameEdge = frame.y.baseVal.value+(fromTop ? revisionInset : frame.height.baseVal.value-revisionInset)
-      const creditEdge = fromLeft ? arrowX+symbol.width*scale+revisionGap : arrowX-revisionGap
+      const creditGap = revisionGap+(fromTop ? 0 : 40/metresPerMm)
+      const creditEdge = fromLeft ? arrowX+symbol.width*scale+creditGap : arrowX-creditGap
       drawHorizontalDetails(svg,fromLeft,fromTop,edge,rowEdge,frameEdge,creditEdge)
+      courseEdgeY = frameEdge+(fromTop ? 1 : -1)*(textBlock.credits?.box.height ?? 0)
+    }
+    if (courseTemplate && textBlock) {
+      let courseEdgeX
+      if (disposition.value === 'vertical') {
+        courseEdgeX = frame.x.baseVal.value+(fromLeft ? 0 : frame.width.baseVal.value)
+      } else if (disposition.value === 'intermediate') {
+        courseEdgeX = blockInnerEdge
+        courseEdgeY = barEdge
+      } else {
+        courseEdgeX = fromLeft ? renderX+symbol.width*renderScale : renderX
+      }
+      const cx = courseEdgeX+(fromLeft ? courseDX : -courseDX-courseBounds.width)
+      const cy = courseEdgeY+(fromTop ? courseDY : -courseDY-courseBounds.height)
+      const course = courseTemplate.cloneNode(true)
+      course.setAttribute('transform',`translate(${cx-courseBounds.x} ${cy-courseBounds.y})`)
+      svg.append(course)
     }
   }
 }
@@ -390,6 +454,7 @@ disposition.onchange = () => {
 }
 nameOffset.onchange = updateCorners
 verticalArrowY.oninput = verticalArrowX.oninput = updateCorners
+for (const slider of gapSliders) slider.oninput = updateCorners
 revisionSeparation.oninput = blockSeparation.oninput = updateCorners
 northArrowScaleFactor.oninput = () => {
   arrowScales[disposition.value] = northArrowScaleFactor.value
@@ -443,6 +508,7 @@ restoreDefaults.onclick = () => {
   for (const toggle of cornerToggles) toggle.checked = true
   blockSeparation.value = blockSeparation.defaultValue
   revisionSeparation.value = revisionSeparation.defaultValue
+  for (const slider of gapSliders) slider.value = slider.defaultValue
   Object.assign(arrowScales,arrowScaleDefaults)
   northArrowScaleFactor.value = arrowScales[disposition.value]
   arrowSeparation.value = arrowSeparation.defaultValue
@@ -450,7 +516,7 @@ restoreDefaults.onclick = () => {
   verticalArrowX.value = verticalArrowX.defaultValue
   rulerSeparation.value = rulerSeparation.defaultValue
   separation.value = separation.defaultValue
-  titleHeight.value = titleHeight.defaultValue
+  titleHeight.value = titleHeight.max
   updateCorners()
   zoomAt(0)
   layoutColor.value = [...layoutColor.options].find(option=>option.defaultSelected).value
@@ -496,6 +562,15 @@ function displayMap(source,seed) {
   rulerTemplate.remove()
   arrowTemplate = preview.querySelector('#north-arrow > g,#preview-arrow')
   textBlock = prepareTextBlock(preview.firstElementChild)
+  courseTemplate = preview.querySelector('#course-info')
+  if (courseTemplate) {
+    courseBounds = courseTemplate.getBBox()
+    courseTemplate.remove()
+    courseTemplate.removeAttribute('id')
+    courseTemplate.querySelectorAll('[id]').forEach(node=>node.removeAttribute('id'))
+    courseTemplate.setAttribute('class','corner-course')
+  }
+  for (const slider of gapSliders) slider.disabled = !courseTemplate || !textBlock
   blockSeparation.disabled = !textBlock
   revisionSeparation.disabled = !textBlock?.credits
   northArrowScaleFactor.disabled = false
