@@ -89,14 +89,17 @@ output{font-variant-numeric:tabular-nums}
 <input id="title-height" type="range" min="1" max="200" step="0.1" value="100" disabled>
 <output for="title-height"></output>
 <label for="separation">frameSeparationFactor</label>
-<input id="separation" type="range" min="0" max="2" step="0.01" value="1" disabled>
+<input id="separation" type="range" min="0" max="2" step="0.01" value="0.55" disabled>
 <output for="separation"></output>
 <label for="ruler-separation">rulerSeparationFactor</label>
-<input id="ruler-separation" type="range" min="0" max="2" step="0.01" value="1" disabled>
+<input id="ruler-separation" type="range" min="0" max="2" step="0.01" value="0.75" disabled>
 <output for="ruler-separation"></output>
 <label for="arrow-separation">horzArrowSepFactor</label>
 <input id="arrow-separation" type="range" min="0" max="2" step="0.01" value="1" disabled>
 <output for="arrow-separation"></output>
+<label for="block-separation">textBlockSeparationFactor</label>
+<input id="block-separation" type="range" min="0" max="3" step="0.01" value="0.55" disabled>
+<output for="block-separation"></output>
 <output id="dimensions"></output>
 </div>
 </header>
@@ -110,6 +113,7 @@ output{font-variant-numeric:tabular-nums}
 </div>
 <div id="preview"></div>
 <script type="module">
+import { placeDetails } from './logo_layout.mjs'
 const mapForm = document.querySelector('#map')
 const courseForm = document.querySelector('#course')
 const mapSeed = mapForm.querySelector('input')
@@ -178,12 +182,46 @@ const titleHeight = document.querySelector('#title-height')
 const separation = document.querySelector('#separation')
 const rulerSeparation = document.querySelector('#ruler-separation')
 const arrowSeparation = document.querySelector('#arrow-separation')
-let rulerTemplate, arrowTemplate
+const blockSeparation = document.querySelector('#block-separation')
+let rulerTemplate, arrowTemplate, textBlock
+
+function prepareTextBlock(svg) {
+  const logo = svg.querySelector('#logo')
+  const info = svg.querySelector('#game-info')
+  const credits = svg.querySelector('#credits')
+  if (!info) return null
+  const positions = placeDetails(Number(logo?.dataset.ratio),Number(credits?.dataset.width || 0),
+    credits?.childElementCount || 0,
+    {left:0,top:0,right:svg.querySelector('#a3').width.baseVal.value,
+      bottom:svg.querySelector('#a3').height.baseVal.value,logoInset:Number(logo?.dataset.inset || 0)},
+    null,null,'above')
+  if (positions.logo) {
+    const gap = 0.5 // 5 m at 1:10,000
+    positions.logo.y = positions.info.y-gap-positions.logo.height
+  }
+  const group = document.createElementNS(svg.namespaceURI,'g')
+  group.setAttribute('class','corner-block')
+  for (const [node,box] of [[logo,positions.logo],[info,positions.info],[credits,positions.credit]]) {
+    if (!node) continue
+    if (node === logo) {
+      for (const [key,value] of Object.entries(box)) node.setAttribute(key,value)
+    } else node.setAttribute('transform',`translate(${box.x} ${box.y})`)
+    group.append(node)
+  }
+  group.querySelectorAll('[id]').forEach(node=>node.removeAttribute('id'))
+  svg.append(group)
+  const {x,y,width,height} = group.getBBox()
+  // The text and the logo's L start at zero. The PNG extends left of that anchor.
+  const bounds = {y,width:x+width,height}
+  group.remove()
+  return {group,bounds}
+}
 function updateCorners() {
   const svg = preview.querySelector('svg')
   const frame = svg.querySelector('#a3-inset')
   const {title,d,x1,y2,inkWidth,inkHeight} = loadedMap.titles[nameOffset.value]
   const metresPerMm = 10 // 1:10,000
+  titleHeight.min = Math.ceil(1000*inkHeight/inkWidth*10)/10
   titleHeight.max = Math.floor(1250*inkHeight/inkWidth*10)/10
   const h = titleHeight.valueAsNumber
   const clearance = h*separation.valueAsNumber
@@ -201,7 +239,9 @@ function updateCorners() {
   const bottom = frame.y.baseVal.value+frame.height.baseVal.value-inset-h/metresPerMm
   const arrowGap = h*arrowSeparation.valueAsNumber/metresPerMm
   document.querySelector('output[for="arrow-separation"]').value = arrowSeparation.valueAsNumber.toFixed(2)
-  svg.querySelectorAll('.corner-title,.corner-ruler,.corner-arrow').forEach(node=>node.remove())
+  const blockGap = h*blockSeparation.valueAsNumber/metresPerMm
+  document.querySelector('output[for="block-separation"]').value = blockSeparation.valueAsNumber.toFixed(2)
+  svg.querySelectorAll('.corner-title,.corner-ruler,.corner-arrow,.corner-block').forEach(node=>node.remove())
   for (const x of [left,right]) for (const y of [top,bottom]) {
     const path = document.createElementNS(svg.namespaceURI,'path')
     path.setAttribute('class','corner-title')
@@ -223,6 +263,16 @@ function updateCorners() {
       ? y+h/metresPerMm+gap-bounds.y+stroke/2
       : y-gap-(bounds.y+bounds.height)-stroke/2
     ruler.setAttribute('transform',`translate(${rulerX} ${rulerY})`)
+    if (textBlock && disposition.value !== 'horizontal') {
+      const block = textBlock.group.cloneNode(true)
+      const box = textBlock.bounds
+      const blockX = x === left ? left : right+width/metresPerMm-box.width
+      const blockY = y === top
+        ? rulerY+bounds.y+bounds.height+stroke/2+blockGap
+        : rulerY+bounds.y-stroke/2-blockGap-box.height
+      block.setAttribute('transform',`translate(${blockX} ${blockY-box.y})`)
+      svg.append(block)
+    }
     if (disposition.value === 'vertical') continue
 
     const arrow = arrowTemplate.cloneNode(true)
@@ -243,6 +293,7 @@ function updateCorners() {
   }
 }
 disposition.onchange = nameOffset.onchange = updateCorners
+blockSeparation.oninput = updateCorners
 arrowSeparation.oninput = titleHeight.oninput = rulerSeparation.oninput = separation.oninput = updateCorners
 function updateLayoutColor() {
   document.querySelector('#swatch').style.backgroundColor = layoutColor.value
@@ -283,6 +334,7 @@ const restoreDefaults = document.querySelector('#restore-defaults')
 restoreDefaults.onclick = () => {
   nameOffset.value = '0'
   disposition.value = 'vertical'
+  blockSeparation.value = blockSeparation.defaultValue
   arrowSeparation.value = arrowSeparation.defaultValue
   rulerSeparation.value = rulerSeparation.defaultValue
   separation.value = separation.defaultValue
@@ -331,6 +383,8 @@ function displayMap(source,seed) {
   rulerTemplate = preview.querySelector('#ruler,#preview-ruler')
   rulerTemplate.remove()
   arrowTemplate = preview.querySelector('#north-arrow > g,#preview-arrow')
+  textBlock = prepareTextBlock(preview.firstElementChild)
+  blockSeparation.disabled = !textBlock
   arrowSeparation.disabled = false
   preview.querySelectorAll('#map-title,#north-arrow,#logo,#game-info,#credits,#course-info').forEach(node=>node.remove())
   nameOffset.disabled = titleHeight.disabled = rulerSeparation.disabled = separation.disabled = false
