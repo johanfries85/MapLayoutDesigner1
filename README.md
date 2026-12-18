@@ -1,5 +1,24 @@
 # Map Layout Designer
 
+## Evaluate layout configurations
+
+With the dependencies and sibling repositories described below, run
+`npm.cmd run test_evaluate_layout_configurations` in PowerShell and open
+http://127.0.0.1:4176. This preview generates maps in `tmp_dir/evaluation`.
+Changing the course seed reuses the loaded boulders. Changing either margin
+reuses both the map and course. Course clearance starts at 400 m and the
+frame margin starts at 42 m.
+
+Select a cell to preview its optimized title height H. The second line
+shows the minimum course clearance at that height in metres. Orange outlines
+mark the greatest feasible clearance, with the first such layout selected.
+Infeasible cells show the best attainable clearance across allowed heights.
+No fit means no permitted height fits the frame.
+The evaluation uses reference rectangles for supporting text and the logo,
+so actual artwork may differ slightly from the evaluated bounds.
+
+## Manual layout preview
+
 **Development reminder** — Map generation is temporarily disabled. The preview
 and command line reuse the saved boulders in tmp_dir. Set `regenerateMap` to
 `true` in test_get_course_map.mjs and restart after layout development or

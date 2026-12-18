@@ -1,4 +1,5 @@
 <!doctype html>
+<html>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Test get_course_map()</title>
@@ -29,6 +30,17 @@ p{text-align:center;min-height:1.5em;margin:12px 0}
 #show-inset,#margin{accent-color:#276c42}
 #margin{width:min(210px,80vw);padding:0}
 output{font-variant-numeric:tabular-nums}
+[data-evaluate] :is(.manual,#restore-defaults),html:not([data-evaluate]) .evaluation{display:none}
+[data-evaluate] main{display:flex;align-items:flex-start;justify-content:center;gap:16px;flex-wrap:wrap;margin:12px auto}
+[data-evaluate] #preview{margin:0;width:min(95vw,760px)}
+aside{background:white;border-radius:8px;padding:14px;max-width:94vw;box-sizing:border-box}
+table{font-size:14px;text-align:center;border-spacing:4px;font-variant-numeric:tabular-nums}
+th{font-weight:600}
+td button{width:100%;padding:8px 4px;min-width:64px}
+td button[aria-pressed=true]{color:white;background:#185648}
+td button.best{box-shadow:inset 0 0 0 2px #dd5400}
+#summary{display:block;margin:10px 0;font-weight:600}
+@media(min-width:840px){[data-evaluate] #preview{width:min(820px,calc(100vw - 460px))}}
 </style>
 <header>
 <div class="options">
@@ -55,7 +67,7 @@ output{font-variant-numeric:tabular-nums}
 <button type="button" data-step="-1">Previous map</button>
 <button type="submit">Generate map</button>
 <button type="button" data-step="1">Next map</button>
-<label>Map name offset
+<label class="manual">Map name offset
 <select id="map-name-offset" disabled></select>
 </label>
 </form>
@@ -79,8 +91,9 @@ output{font-variant-numeric:tabular-nums}
 <label for="margin">G1–G3 margin</label>
 <input id="margin" type="range" min="25" max="250" step="1" value="42" disabled>
 <output for="margin">42 m</output>
+<label class="evaluation">Course margin (m) <input id="course-margin" type="number" min="0" step="any" value="400" required disabled></label>
 </div>
-<div class="options">
+<div class="options manual">
 <label><input type="checkbox" data-corner="top-left" checked> Top left</label>
 <label><input type="checkbox" data-corner="top-right" checked> Top right</label>
 <label><input type="checkbox" data-corner="bottom-left" checked> Bottom left</label>
@@ -88,7 +101,7 @@ output{font-variant-numeric:tabular-nums}
 <button type="button" id="show-layouts">Show all layouts</button>
 <button type="button" id="hide-layouts">Hide all layouts</button>
 </div>
-<div class="options">
+<div class="options manual">
 <label for="disposition">Disposition</label>
 <select id="disposition">
   <option value="vertical" selected>Vertical</option>
@@ -141,7 +154,19 @@ output{font-variant-numeric:tabular-nums}
 <button type="button" id="fit-map">Fit map</button>
 <small>Scroll to zoom · Drag to pan</small>
 </div>
+<main>
+<aside class="evaluation">
+  <strong>Goodness number (H) and clearance in metres</strong>
+  <output id="summary"></output>
+  <table>
+    <thead><tr><th>Corner</th><th>Horizontal</th><th>Intermediate</th><th>Vertical</th></tr></thead>
+    <tbody id="results"></tbody>
+  </table>
+  <small>Select a layout to preview it. Orange marks the most clearance.<br>
+  Infeasible cells show the best attainable clearance.</small>
+</aside>
 <div id="preview"></div>
+</main>
 <script type="module">
 import { placeDetails } from './logo_layout.mjs'
 const mapForm = document.querySelector('#map')
@@ -153,6 +178,61 @@ let reuseMap = true
 let busy = false
 const message = document.querySelector('p')
 const preview = document.querySelector('#preview')
+const evaluating = document.documentElement.hasAttribute('data-evaluate')
+const courseMargin = document.querySelector('#course-margin')
+const resultsBody = document.querySelector('#results')
+const summary = document.querySelector('#summary')
+let selectedResult = null
+if (evaluating) document.title = document.querySelector('header strong').textContent = 'Test evaluate_layout_configurations()'
+
+function showResults(results) {
+  const feasible = results.filter(r=>r.feasible)
+  const best = Math.max(...feasible.map(r=>r.minimumDistance))
+  const corners = {'Top left':'TL','Top right':'TR','Bottom right':'BR','Bottom left':'BL'}
+  const modes = {H:'horizontal',I:'intermediate',V:'vertical'}
+  resultsBody.replaceChildren()
+  function select(result) {
+    selectedResult = result
+    for (const button of resultsBody.querySelectorAll('button')) {
+      button.setAttribute('aria-pressed',String(button.dataset.code === result?.configuration))
+    }
+    summary.value = feasible.length+' of 12 feasible'+(result ? ' · '+result.configuration+' selected' : '')
+    for (const toggle of cornerToggles) {
+      const code = toggle.dataset.corner.split('-').map(word=>word[0]).join('').toUpperCase()
+      toggle.checked = result?.configuration.startsWith(code) ?? false
+    }
+    if (result) {
+      disposition.value = modes[result.configuration.at(-1)]
+      northArrowScaleFactor.value = arrowScales[disposition.value]
+    }
+    updateCorners()
+  }
+  for (const [label,corner] of Object.entries(corners)) {
+    const row = resultsBody.insertRow()
+    const heading = document.createElement('th')
+    heading.textContent = label
+    row.append(heading)
+    for (const mode of Object.keys(modes)) {
+      const result = results.find(r=>r.configuration === corner+'-'+mode)
+      const cell = row.insertCell()
+      if (!result.feasible) {
+        cell.textContent = result.minimumDistance === null ? 'No fit' : 'Infeasible'
+        if (result.minimumDistance !== null) cell.append(document.createElement('br'),result.minimumDistance.toFixed(2)+' m')
+        cell.title = result.configuration+' is infeasible'
+        continue
+      }
+      const button = document.createElement('button')
+      button.type = 'button'
+      button.dataset.code = result.configuration
+      button.append('H '+result.goodnessNumber.toFixed(2),document.createElement('br'),result.minimumDistance.toFixed(2)+' m')
+      button.title = result.configuration+' · Minimum distance '+result.minimumDistance.toFixed(2)+' m'
+      button.classList.toggle('best',result.minimumDistance === best)
+      button.onclick = () => select(result)
+      cell.append(button)
+    }
+  }
+  select(feasible.find(r=>r.minimumDistance === best))
+}
 const zoomIn = document.querySelector('#zoom-in')
 const zoomOut = document.querySelector('#zoom-out')
 const fitMap = document.querySelector('#fit-map')
@@ -322,7 +402,7 @@ function updateCorners() {
   titleHeight.max = Math.floor(1250*inkHeight/inkWidth*10)/10
   if (atMaximum) titleHeight.value = titleHeight.max
   // Use the exact width limit at the endpoint, independent of slider rounding.
-  const h = titleHeight.value === titleHeight.max ? 1250*inkHeight/inkWidth : titleHeight.valueAsNumber
+  const h = selectedResult?.goodnessNumber ?? (titleHeight.value === titleHeight.max ? 1250*inkHeight/inkWidth : titleHeight.valueAsNumber)
   const clearance = h*separation.valueAsNumber
   const gap = h*rulerSeparation.valueAsNumber/metresPerMm
   document.querySelector('output[for="ruler-separation"]').value = rulerSeparation.valueAsNumber.toFixed(2)
@@ -470,6 +550,9 @@ updateLayoutColor()
 const margin = document.querySelector('#margin')
 const marginValue = document.querySelector('output[for="margin"]')
 let renderedSeed, marginTimer, revision = 0
+courseMargin.onchange = () => {
+  if (courseMargin.reportValidity()) margin.oninput()
+}
 margin.oninput = () => {
   marginValue.textContent = margin.value+' m'
   clearTimeout(marginTimer)
@@ -542,13 +625,18 @@ function updateControls() {
 }
 
 async function request(kind,params) {
+  if (evaluating && kind !== 'map') {
+    if (!courseMargin.validity.valid) throw Error('Enter a nonnegative course margin.')
+    params.courseMargin = courseMargin.value
+  }
   const response = await fetch('/generate-'+kind+'?'+new URLSearchParams(params),{method:'POST'})
   if (!response.ok) throw Error(await response.text())
   return response.text()
 }
 
 function displayMap(source,seed) {
-  const svg = new DOMParser().parseFromString(source,'image/svg+xml')
+  const payload = evaluating ? JSON.parse(source) : {svg:source}
+  const svg = new DOMParser().parseFromString(payload.svg,'image/svg+xml')
   if (svg.documentElement.localName !== 'svg') throw Error('Invalid preview SVG')
   preview.replaceChildren(svg.documentElement)
   fullView = preview.firstElementChild.getAttribute('viewBox').trim().split(/[ ,]+/).map(Number)
@@ -579,7 +667,8 @@ function displayMap(source,seed) {
   preview.querySelectorAll('#map-title,#north-arrow,#logo,#game-info,#credits,#course-info').forEach(node=>node.remove())
   nameOffset.disabled = titleHeight.disabled = rulerSeparation.disabled = separation.disabled = false
   updateLayoutColor()
-  updateCorners()
+  if (evaluating) showResults(payload.results)
+  else updateCorners()
   message.textContent = 'Previewing map '+loadedMap.seed+' and course '+seed
 }
 
@@ -588,6 +677,11 @@ async function generate(newMap) {
   clearTimeout(marginTimer)
   revision++
   margin.disabled = true
+  courseMargin.disabled = true
+  if (evaluating) {
+    resultsBody.replaceChildren()
+    summary.value = 'Evaluating…'
+  }
   marginValue.textContent = margin.value+' m'
   const seed = courseSeed.value
   busy = true
@@ -605,8 +699,10 @@ async function generate(newMap) {
     margin.disabled = false
   } catch (error) {
     preview.replaceChildren()
+    if (evaluating) summary.value = 'Evaluation unavailable'
     message.textContent = error.message
   } finally {
+    courseMargin.disabled = false
     busy = false
     updateControls()
   }

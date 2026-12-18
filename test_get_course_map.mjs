@@ -6,11 +6,14 @@ import { exportMap } from '../../map_generators/BoulderForestGenerator1/map_gene
 import { exportCourse } from '../../course_setters/CourseSetter1/exportCourse.mjs'
 import { get_course_map } from './get_course_map.mjs'
 import { titleOutline } from './title_outline.mjs'
+import { evaluate_layout_configurations } from './evaluate_layout_configurations.mjs'
 
 // TODO: Set regenerateMap back to true after layout development.
-const regenerateMap = false
-const dir = join(import.meta.dirname, 'tmp_dir')
-const logoPath = join(dir,'lostandfound_logo.png')
+const evaluating = process.argv[2] === '--evaluate'
+const regenerateMap = evaluating
+const tmp = join(import.meta.dirname, 'tmp_dir')
+const dir = evaluating ? join(tmp,'evaluation') : tmp
+const logoPath = join(tmp,'lostandfound_logo.png')
 // Capture the revision when the exporter module is loaded, even if HEAD changes later.
 const setterDir = new URL('../../course_setters/CourseSetter1/',import.meta.url)
 let setterHash = null
@@ -71,20 +74,22 @@ function generateCourse(seed, mapId, marginMetres=42, reuseCourse=false) {
   return get_course_map(...paths, existsSync(logoPath) ? logoPath : undefined, courseName, {preview:true,marginMetres}).svg
 }
 
-if (process.argv.length > 2) {
+if (!evaluating && process.argv.length > 2) {
   const courseSeed = validSeed(process.argv[3])
   const mapId = regenerateMap ? generateMap(validSeed(process.argv[2])) : savedMap().id
   if (!regenerateMap) console.log('Reusing saved map',mapId,'and ignoring the map seed.')
   generateCourse(courseSeed, mapId)
   console.log('Generated course map in memory.')
 } else {
-  const origin = 'http://127.0.0.1:4175'
+  const port = evaluating ? 4176 : 4175
+  const origin = 'http://127.0.0.1:'+port
   createServer((req,res) => {
     const url = new URL(req.url,origin)
     res.setHeader('Cache-Control','no-store')
     if (req.method === 'GET' && url.pathname === '/') {
       res.setHeader('Content-Type','text/html')
-      return res.end(readFileSync(new URL('./test_get_course_map.html',import.meta.url)))
+      const html = readFileSync(new URL('./test_get_course_map.html',import.meta.url),'utf8')
+      return res.end(evaluating ? html.replace('<html>', '<html data-evaluate>') : html)
     }
     try {
       if (req.method === 'GET' && url.pathname === '/logo_layout.mjs') {
@@ -106,9 +111,18 @@ if (process.argv.length > 2) {
       }
       const margin = Number(url.searchParams.get('margin') ?? 42)
       const svg = generateCourse(seed,url.searchParams.get('mapId'),margin,url.pathname === '/generate-layout')
+      if (evaluating) {
+        const course = JSON.parse(readFileSync(paths[3],'utf8'))
+        const points = readFileSync(paths[2],'utf8').trim().split(/\r?\n/).slice(1)
+          .map(row=>row.split(',').map(Number))
+        const courseMargin = Number(url.searchParams.get('courseMargin') ?? 400)
+        const title = titleOutline(savedMap().seed).title
+        const results = evaluate_layout_configurations(points,courseMargin,title,!course.isPortraitOrientation,margin)
+        return res.writeHead(200,{'Content-Type':'application/json'}).end(JSON.stringify({svg,results}))
+      }
       res.writeHead(200,{'Content-Type':'image/svg+xml'}).end(svg)
     } catch (error) {
       res.writeHead(400,{'Content-Type':'text/plain'}).end(error.message)
     }
-  }).listen(4175,'127.0.0.1',()=>console.log('Open',origin))
+  }).listen(port,'127.0.0.1',()=>console.log('Open',origin))
 }
