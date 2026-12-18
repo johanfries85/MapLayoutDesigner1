@@ -1,8 +1,7 @@
 import { execFileSync } from 'node:child_process'
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { fileURLToPath } from 'node:url'
-import opentype from 'opentype.js'
+import { titleOutline } from './title_outline.mjs'
 import { numberShape, placeNumber, textRightEdge, textWidth } from './number_placement.mjs'
 import { bottomCornerLayout, courseInfoTop, fitTitle, fitsAboveTitle, placeDetails } from './logo_layout.mjs'
 
@@ -109,21 +108,12 @@ function informationLayout(info,project,metresPerMm) {
   return {aspectRatio,left,right,top,bottom,spacing,outerMetres,g8,g9,corner,radius,heights,start,end}
 }
 
-let titleFont
 function measureTitle({g8,g9},seed,metresPerMm) {
-  if (!Number.isSafeInteger(seed)) return null
-  if (!titleFont) {
-    const segoe = join(process.env.WINDIR || 'C:/Windows','Fonts','segoeuib.ttf')
-    titleFont = opentype.loadSync(existsSync(segoe) ? segoe :
-      fileURLToPath(import.meta.resolve('@fontsource/arimo/files/arimo-latin-700-normal.woff')))
-  }
-  const title = 'Boulder Forest '+seed
-  const path = titleFont.getPath(title,0,0,100)
-  const {x1,x2,y1,y2} = path.getBoundingBox()
+  const outline = titleOutline(seed)
+  if (!outline) return null
   const maxWidth = 1250/metresPerMm
-  const scale = Math.min(maxWidth,g9-g8)/(x2-x1)
-  const bTop = titleFont.getPath('B',0,0,100).getBoundingBox().y1
-  return {title,path,x1,x2,y2,inkHeight:y2-y1,bHeight:y2-bTop,maxWidth,scale}
+  const scale = Math.min(maxWidth,g9-g8)/(outline.x2-outline.x1)
+  return {...outline,maxWidth,scale}
 }
 
 function drawTitle({contentX:x,heights},metrics,alignTop,alignRight) {

@@ -5,6 +5,7 @@ import { join } from 'node:path'
 import { exportMap } from '../../map_generators/BoulderForestGenerator1/map_generation/exportMap.js'
 import { exportCourse } from '../../course_setters/CourseSetter1/exportCourse.mjs'
 import { get_course_map } from './get_course_map.mjs'
+import { titleOutline } from './title_outline.mjs'
 
 // TODO: Set regenerateMap back to true after layout development.
 const regenerateMap = false
@@ -33,6 +34,17 @@ function savedMap() {
     throw Error('Missing saved boulders in tmp_dir. Set regenerateMap to true in test_get_course_map.mjs and restart.')
   const map = JSON.parse(readFileSync(paths[1],'utf8'))
   return {id:map.map_id,seed:map.generation.seed}
+}
+
+// Only the preview receives these alternate title outlines.
+function previewMap() {
+  const map = savedMap()
+  const titles = {}
+  for (const offset of [0,10,100,1000]) {
+    const {title,path,x1,x2,y2,inkHeight,bHeight} = titleOutline(map.seed+offset)
+    titles[offset] = {title,d:path.toPathData(5),x1,y2,inkWidth:x2-x1,inkHeight,bHeight}
+  }
+  return {...map,titles}
 }
 
 function generateMap(seed) {
@@ -80,7 +92,7 @@ if (process.argv.length > 2) {
         return res.end(readFileSync(new URL('./logo_layout.mjs',import.meta.url)))
       }
       if (req.method === 'GET' && url.pathname === '/preview-map') {
-        const map = regenerateMap ? null : savedMap()
+        const map = regenerateMap ? null : previewMap()
         return res.writeHead(200,{'Content-Type':'application/json'}).end(JSON.stringify(map))
       }
       if (req.method !== 'POST' || !['/generate-map','/generate-course','/generate-layout'].includes(url.pathname) || req.headers.origin !== origin) {
@@ -89,8 +101,8 @@ if (process.argv.length > 2) {
       }
       const seed = validSeed(url.searchParams.get('seed'))
       if (url.pathname === '/generate-map') {
-        const mapId = generateMap(seed)
-        return res.writeHead(200,{'Content-Type':'text/plain'}).end(mapId)
+        generateMap(seed)
+        return res.writeHead(200,{'Content-Type':'application/json'}).end(JSON.stringify(previewMap()))
       }
       const margin = Number(url.searchParams.get('margin') ?? 42)
       const svg = generateCourse(seed,url.searchParams.get('mapId'),margin,url.pathname === '/generate-layout')

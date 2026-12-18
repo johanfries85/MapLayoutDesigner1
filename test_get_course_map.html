@@ -74,6 +74,9 @@ output{font-variant-numeric:tabular-nums}
 <button type="button" data-step="-1">Previous map</button>
 <button type="submit">Generate map</button>
 <button type="button" data-step="1">Next map</button>
+<label>Map name offset
+<select id="map-name-offset" disabled></select>
+</label>
 </form>
 
 <form id="course" aria-label="Course controls">
@@ -177,6 +180,23 @@ preview.onpointermove = event=>{
 preview.onlostpointercapture = () => { drag = null }
 updateView()
 const layoutColor = document.querySelector('#layout-color')
+const nameOffset = document.querySelector('#map-name-offset')
+function updateMapTitle() {
+  const group = preview.querySelector('#map-title')
+  if (!group || !loadedMap) return
+  const {title,d,x1,y2,inkWidth,inkHeight,bHeight} = loadedMap.titles[nameOffset.value]
+  group.querySelector('title').textContent = title
+  const path = group.querySelector('path')
+  path.setAttribute('d',d)
+  path.setAttribute('transform',`translate(${-x1} ${-y2})`)
+  Object.assign(group.dataset,{inkWidth,inkHeight})
+  const arrow = preview.querySelector('#north-arrow')
+  if (arrow) arrow.dataset.bHeight = bHeight
+}
+nameOffset.onchange = () => {
+  updateMapTitle()
+  moveSegments()
+}
 function updateLayoutColor() {
   document.querySelector('#swatch').style.backgroundColor = layoutColor.value
   preview.querySelector('svg')?.setAttribute('color',layoutColor.value)
@@ -382,6 +402,8 @@ document.querySelector('#hide-all').onclick = () => setAllVisible(false)
 document.querySelector('#show-all').onclick = () => setAllVisible(true)
 const restoreDefaults = document.querySelector('#restore-defaults')
 restoreDefaults.onclick = () => {
+  nameOffset.value = '0'
+  updateMapTitle()
   zoomAt(0)
   arrangement.value = 'auto'
   logoPosition.value = 'auto'
@@ -422,6 +444,11 @@ function displayMap(source,seed) {
   if (seed !== renderedSeed) zoomAt(0)
   else updateView()
   renderedSeed = seed
+  if (!nameOffset.options.length) {
+    for (const offset of Object.keys(loadedMap.titles)) nameOffset.add(new Option(offset,offset))
+  }
+  nameOffset.disabled = !preview.querySelector('#map-title')
+  updateMapTitle()
   updateLayoutColor()
   moveSegments()
   message.textContent = 'Previewing map '+loadedMap.seed+' and course '+seed
@@ -443,8 +470,7 @@ async function generate(newMap) {
       loadedMap = null
       preview.replaceChildren()
       message.textContent = 'Generating map '+mapSeed.value+'...'
-      const id = await request('map',{seed:mapSeed.value})
-      loadedMap = {id,seed:mapSeed.value}
+      loadedMap = JSON.parse(await request('map',{seed:mapSeed.value}))
     }
     message.textContent = 'Generating course '+seed+' on map '+loadedMap.seed+'...'
     const source = await request('course',{seed,mapId:loadedMap.id,margin:margin.value})
