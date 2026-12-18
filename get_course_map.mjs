@@ -130,6 +130,9 @@ const barHeight = 1.9
 const rulerStroke = 0.32
 const barBottom = round(barTop-barHeight)
 
+const northArrowPaths = `<path d="M78 20 145 100H94V285H66V100H11Z"/>
+<path d="M11 109 121 203V111H147V257L38 166V255H11Z"/>`
+
 function drawNorthArrow({edgeX,useRightEdge,heights,start,aspectRatio,contentX,cornerLayout,baselineGap},metrics,metresPerMm,shift=0) {
   // Leg 13's visible bounds are x=11..147, y=20..285. The N starts at y=109.
   const symbolHeight = 285-20
@@ -150,13 +153,12 @@ function drawNorthArrow({edgeX,useRightEdge,heights,start,aspectRatio,contentX,c
  data-b-height="${metrics.bHeight}" data-symbol-height="${symbolHeight}"
  transform="translate(${x} ${y}) scale(${scale})">
 <g transform="translate(${-anchor} -109)">
-<path d="M78 20 145 100H94V285H66V100H11Z"/>
-<path d="M11 109 121 203V111H147V257L38 166V255H11Z"/>
+${northArrowPaths}
 </g></g>`
   return {svg,box}
 }
 
-function drawRuler({edgeX,useRightEdge,spacing,heights,baselineGap},centerX) {
+function drawRuler({edgeX,useRightEdge,spacing,heights,baselineGap},centerX,id='ruler') {
   const step = spacing/10
   const segments = [], marks = []
   for (let i=0;i<=10;i++) {
@@ -169,7 +171,7 @@ function drawRuler({edgeX,useRightEdge,spacing,heights,baselineGap},centerX) {
     }
   }
   const x = useRightEdge ? edgeX-spacing : edgeX
-  return `<g id="ruler" transform="translate(${x} ${heights[1]})" data-baseline-gap="${baselineGap}" data-center-x="${centerX}" data-spacing="${spacing}">
+  return `<g id="${id}" transform="translate(${x} ${heights[1]})" data-baseline-gap="${baselineGap}" data-center-x="${centerX}" data-spacing="${spacing}">
 <g fill="currentColor" font-size="2.9" font-weight="bold" text-anchor="middle">
 ${segments.join('\n')}
 <path d="M0 -${barTop} H${spacing} M0 -${barBottom} H${spacing}" stroke="currentColor" stroke-width="${rulerStroke}"/>
@@ -462,9 +464,9 @@ ${preview ? `<rect id="a3-inset" x="${inset}" y="${inset}" width="${width-2*inse
 <g id="course" fill="none" stroke="${courseColor}" stroke-width="${5.2/metresPerMm}">${legs.join('')}${symbols.join('')}</g>
 ${segments}
 ${preview ? guideLabels(info,project,width,height,inset) : ''}
-${ruler}
+${ruler || (preview ? `<defs>${drawRuler({edgeX:0,spacing:1000/metresPerMm,heights:[0,0],baselineGap:0},width/2,'preview-ruler')}</defs>` : '')}
 ${title}
-${northArrow?.svg ?? ''}
+${northArrow?.svg ?? (preview ? `<defs><g id="preview-arrow">${northArrowPaths}</g></defs>` : '')}
 ${courseInfo}
 ${details.svg ?? ''}
 </svg>`

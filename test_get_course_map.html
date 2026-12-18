@@ -22,16 +22,11 @@ p{text-align:center;min-height:1.5em;margin:12px 0}
 #preview.hide-excluded-boulders #excluded-boulders,
 #preview.hide-a3 :is(#a3,#a3-label),
 #preview.hide-a3-inset :is(#a3-inset,#a3-inset-label),
-#preview.hide-G8 #G8, #preview.hide-G9 #G9,
-#preview.hide-map-information :is(#map-information,#map-information-label){display:none}
+#preview :is(#map-information,#map-information-label,#segment-guides){display:none}
 #show-excluded{accent-color:#e02020}
 #show-a3{accent-color:#007b96}
-#show-info{accent-color:#b26200}
 #show-inset,#margin{accent-color:#276c42}
 #margin{width:min(210px,80vw);padding:0}
-#show-g8,#outer-width{accent-color:#006e87}
-#show-g9{accent-color:#7941a5}
-#outer-width{width:min(260px,80vw);padding:0}
 output{font-variant-numeric:tabular-nums}
 </style>
 <header>
@@ -50,21 +45,6 @@ output{font-variant-numeric:tabular-nums}
     <option value="#2fbeef">Light blue</option>
     <option value="#d1048b">Magenta</option>
   </optgroup>
-</select>
-<label for="arrangement">Layout</label>
-<select id="arrangement">
-  <option value="auto">Automatic</option>
-  <option value="vertical">Vertical</option>
-  <option value="both">Horizontal, both sides</option>
-  <option value="right">Horizontal, right side only</option>
-</select>
-<output for="arrangement"></output>
-<label for="logo-position">Game information</label>
-<select id="logo-position">
-  <option value="auto">Automatic</option>
-  <option value="row">Horizontal row</option>
-  <option value="above">Vertical stack</option>
-  <option value="beside">Logo beside text and credits</option>
 </select>
 </div>
 <div id="reminder" hidden>Using saved boulders. Remember to re-enable map generation after layout development.</div>
@@ -88,10 +68,7 @@ output{font-variant-numeric:tabular-nums}
 <div class="options">
 <label><input id="show-excluded" data-layer="excluded-boulders" type="checkbox"> Show excluded boulders in red</label>
 <label><input id="show-a3" data-layer="a3" type="checkbox"> G1 – A3 rectangle</label>
-<label><input id="show-info" data-layer="map-information" type="checkbox"> G2 – Map information rectangle</label>
 <label><input id="show-inset" data-layer="a3-inset" type="checkbox"> G3 – Inner rectangle</label>
-<label><input id="show-g8" data-layer="G8" type="checkbox"> G8</label>
-<label><input id="show-g9" data-layer="G9" type="checkbox"> G9</label>
 <button type="button" id="hide-all">Hide all</button>
 <button type="button" id="show-all">Show all</button>
 <button type="button" id="restore-defaults" disabled>Restore defaults</button>
@@ -102,9 +79,25 @@ output{font-variant-numeric:tabular-nums}
 <output for="margin">42 m</output>
 </div>
 <div class="options">
-<label for="outer-width">G8 and G9 · Outer segment width</label>
-<input id="outer-width" type="range" min="0" max="1499" step="any" disabled>
-<output for="outer-width"></output>
+<label for="disposition">Disposition</label>
+<select id="disposition">
+  <option value="vertical" selected>Vertical</option>
+  <option value="horizontal">Horizontal</option>
+  <option value="intermediate">Intermediate</option>
+</select>
+<label for="title-height">H · Title height</label>
+<input id="title-height" type="range" min="1" max="200" step="0.1" value="100" disabled>
+<output for="title-height"></output>
+<label for="separation">frameSeparationFactor</label>
+<input id="separation" type="range" min="0" max="2" step="0.01" value="1" disabled>
+<output for="separation"></output>
+<label for="ruler-separation">rulerSeparationFactor</label>
+<input id="ruler-separation" type="range" min="0" max="2" step="0.01" value="1" disabled>
+<output for="ruler-separation"></output>
+<label for="arrow-separation">horzArrowSepFactor</label>
+<input id="arrow-separation" type="range" min="0" max="2" step="0.01" value="1" disabled>
+<output for="arrow-separation"></output>
+<output id="dimensions"></output>
 </div>
 </header>
 <p role="status"></p>
@@ -117,7 +110,6 @@ output{font-variant-numeric:tabular-nums}
 </div>
 <div id="preview"></div>
 <script type="module">
-import { bottomCornerLayout, courseInfoTop, fitTitle, fitsAboveTitle, placeDetails } from './logo_layout.mjs'
 const mapForm = document.querySelector('#map')
 const courseForm = document.querySelector('#course')
 const mapSeed = mapForm.querySelector('input')
@@ -181,22 +173,77 @@ preview.onlostpointercapture = () => { drag = null }
 updateView()
 const layoutColor = document.querySelector('#layout-color')
 const nameOffset = document.querySelector('#map-name-offset')
-function updateMapTitle() {
-  const group = preview.querySelector('#map-title')
-  if (!group || !loadedMap) return
-  const {title,d,x1,y2,inkWidth,inkHeight,bHeight} = loadedMap.titles[nameOffset.value]
-  group.querySelector('title').textContent = title
-  const path = group.querySelector('path')
-  path.setAttribute('d',d)
-  path.setAttribute('transform',`translate(${-x1} ${-y2})`)
-  Object.assign(group.dataset,{inkWidth,inkHeight})
-  const arrow = preview.querySelector('#north-arrow')
-  if (arrow) arrow.dataset.bHeight = bHeight
+const disposition = document.querySelector('#disposition')
+const titleHeight = document.querySelector('#title-height')
+const separation = document.querySelector('#separation')
+const rulerSeparation = document.querySelector('#ruler-separation')
+const arrowSeparation = document.querySelector('#arrow-separation')
+let rulerTemplate, arrowTemplate
+function updateCorners() {
+  const svg = preview.querySelector('svg')
+  const frame = svg.querySelector('#a3-inset')
+  const {title,d,x1,y2,inkWidth,inkHeight} = loadedMap.titles[nameOffset.value]
+  const metresPerMm = 10 // 1:10,000
+  titleHeight.max = Math.floor(1250*inkHeight/inkWidth*10)/10
+  const h = titleHeight.valueAsNumber
+  const clearance = h*separation.valueAsNumber
+  const gap = h*rulerSeparation.valueAsNumber/metresPerMm
+  document.querySelector('output[for="ruler-separation"]').value = rulerSeparation.valueAsNumber.toFixed(2)
+  const width = h*inkWidth/inkHeight
+  document.querySelector('output[for="title-height"]').value = h.toFixed(1)+' m'
+  document.querySelector('output[for="separation"]').value = separation.valueAsNumber.toFixed(2)
+  document.querySelector('#dimensions').value = 'G3 clearance '+clearance.toFixed(1)+' m ? Title width '+width.toFixed(1)+' m'
+
+  const inset = clearance/metresPerMm
+  const left = frame.x.baseVal.value+inset
+  const right = frame.x.baseVal.value+frame.width.baseVal.value-inset-width/metresPerMm
+  const top = frame.y.baseVal.value+inset
+  const bottom = frame.y.baseVal.value+frame.height.baseVal.value-inset-h/metresPerMm
+  const arrowGap = h*arrowSeparation.valueAsNumber/metresPerMm
+  document.querySelector('output[for="arrow-separation"]').value = arrowSeparation.valueAsNumber.toFixed(2)
+  svg.querySelectorAll('.corner-title,.corner-ruler,.corner-arrow').forEach(node=>node.remove())
+  for (const x of [left,right]) for (const y of [top,bottom]) {
+    const path = document.createElementNS(svg.namespaceURI,'path')
+    path.setAttribute('class','corner-title')
+    path.setAttribute('aria-label',title)
+    path.setAttribute('fill','currentColor')
+    path.setAttribute('d',d)
+    path.setAttribute('transform',`translate(${x} ${y}) scale(${h/metresPerMm/inkHeight}) translate(${-x1} ${inkHeight-y2})`)
+    svg.append(path)
+
+    const ruler = rulerTemplate.cloneNode(true)
+    ruler.removeAttribute('id')
+    ruler.setAttribute('class','corner-ruler')
+    const rulerX = x === left ? x+width/metresPerMm-Number(ruler.dataset.spacing) : x
+    svg.append(ruler)
+    // Measure the bar alone, excluding ticks and labels.
+    const bounds = ruler.querySelector('rect').getBBox()
+    const stroke = Number(ruler.querySelector('path').getAttribute('stroke-width'))
+    const rulerY = y === top
+      ? y+h/metresPerMm+gap-bounds.y+stroke/2
+      : y-gap-(bounds.y+bounds.height)-stroke/2
+    ruler.setAttribute('transform',`translate(${rulerX} ${rulerY})`)
+    if (disposition.value === 'vertical') continue
+
+    const arrow = arrowTemplate.cloneNode(true)
+    arrow.removeAttribute('id')
+    arrow.setAttribute('class','corner-arrow')
+    arrow.setAttribute('fill','currentColor')
+    arrow.setAttribute('aria-label','North arrow')
+    arrow.removeAttribute('transform')
+    svg.append(arrow)
+    const symbol = arrow.getBBox()
+    const arrowHeight = h/metresPerMm+gap+bounds.height+stroke
+    const scale = arrowHeight/symbol.height
+    const arrowY = y === top ? y : y+h/metresPerMm-arrowHeight
+    const arrowX = x === left
+      ? rulerX+Number(ruler.dataset.spacing)+arrowGap
+      : rulerX-arrowGap-symbol.width*scale
+    arrow.setAttribute('transform',`translate(${arrowX} ${arrowY}) scale(${scale}) translate(${-symbol.x} ${-symbol.y})`)
+  }
 }
-nameOffset.onchange = () => {
-  updateMapTitle()
-  moveSegments()
-}
+disposition.onchange = nameOffset.onchange = updateCorners
+arrowSeparation.oninput = titleHeight.oninput = rulerSeparation.oninput = separation.oninput = updateCorners
 function updateLayoutColor() {
   document.querySelector('#swatch').style.backgroundColor = layoutColor.value
   preview.querySelector('svg')?.setAttribute('color',layoutColor.value)
@@ -219,174 +266,6 @@ margin.oninput = () => {
     }
   },100)
 }
-const outerWidth = document.querySelector('#outer-width')
-const arrangement = document.querySelector('#arrangement')
-const placement = document.querySelector('output[for="arrangement"]')
-arrangement.onchange = moveSegments
-const logoPosition = document.querySelector('#logo-position')
-logoPosition.onchange = moveSegments
-const segmentSizes = document.querySelector('output[for="outer-width"]')
-let automaticWidth = true
-function moveSegments() {
-  placement.textContent = ''
-  const group = preview.querySelector('#segment-guides')
-  outerWidth.disabled = !group
-  if (!group) {
-    segmentSizes.textContent = 'No layout area available.'
-    return
-  }
-  const left = Number(group.dataset.left)
-  const right = Number(group.dataset.right)
-  const scale = Number(group.dataset.metresPerMm)
-  const width = automaticWidth ? Number(group.dataset.defaultWidth)/scale : (right-left)*outerWidth.valueAsNumber/3000
-  if (automaticWidth && right>left) outerWidth.value = 3000*width/(right-left)
-  const middle = right-left-2*width
-  for (const [i,guide] of Array.from(group.children).entries()) {
-    const x = i ? right-width : left+width
-    guide.setAttribute('transform','translate('+x+' 0)')
-    const label = guide.querySelector('text')
-    const faceRight = i ? middle < 40 : middle >= 40
-    label.setAttribute('text-anchor',faceRight ? 'start' : 'end')
-    label.setAttribute('x',faceRight ? 3 : -3)
-  }
-  segmentSizes.textContent = (width*scale).toFixed(1)+' m each · Center '+(middle*scale).toFixed(1)+' m'
-  positionContent(group,left+width,middle,width)
-  outerWidth.setAttribute('aria-valuetext',segmentSizes.textContent)
-}
-outerWidth.oninput = () => {
-  automaticWidth = false
-  moveSegments()
-}
-function positionContent(group,x,middle,width) {
-  const {radius,top} = group.dataset
-  const aspectRatio = Number(group.dataset.aspectRatio)
-  const r = Number(radius)
-  const offset = Math.max(0,r-width)
-  const cut = r-Math.sqrt(Math.max(0,r*r-offset*offset))
-  const line = group.querySelector('line')
-  const start = line.y1.baseVal.value
-  const end = line.y2.baseVal.value
-  const min = start + (top === 'true' ? cut : 0)
-  const max = end - (top === 'true' ? 0 : cut)
-  const title = preview.querySelector('#map-title')
-  const titleWidth = title ? Math.min(Number(title.dataset.maxWidth),middle) : 0
-  const factor = title ? titleWidth/Number(title.dataset.inkWidth) : 0
-  const anchorRight = title?.dataset.alignRight === 'true'
-  let contentX = anchorRight ? x+middle-titleWidth : x
-  const ruler = preview.querySelector('#ruler')
-  const gap = Number(ruler?.dataset.baselineGap || 0)
-  const target = title?.dataset.alignTop === 'true'
-    ? start+width+Number(title.dataset.inkHeight)*factor
-    : title && ruler ? fitTitle(min+(max-min)/3,min,max,Number(title.dataset.inkHeight)*factor,gap)
-    : min+(max-min)/3
-  let titleBottom = Math.max(min,Math.min(max-gap,target))
-  let baseline = gap ? titleBottom+gap : min+2*(max-min)/3
-  const spacing = Number(ruler?.dataset.spacing || 0)
-  let alignRight = titleWidth > 0 && contentX+titleWidth/2 < Number(ruler?.dataset.centerX)
-  const arrow = preview.querySelector('#north-arrow')
-  let arrowBox, verticalArrow, cornerLayout
-  if (arrow) {
-    const data = arrow.dataset
-    const barBottom = baseline+Number(data.barOffset)
-    const bTop = titleBottom-Number(data.bHeight)*factor
-    let arrowScale = (barBottom-bTop)/Number(data.symbolHeight)
-    const symbol = arrow.firstElementChild
-    const bounds = symbol.getBBox()
-    const sideGap = 130/Number(group.dataset.metresPerMm)
-    const stackWidth = Math.max(titleWidth,spacing)
-    const total = stackWidth+sideGap+bounds.width*arrowScale
-    const mode = arrangement.value
-    const horizontal = mode === 'auto' ? total <= middle : mode !== 'vertical'
-    const titleTop = titleBottom-Number(title.dataset.inkHeight)*factor
-    const arrowHeight = bounds.height*arrowScale
-    if (mode === 'auto' && data.bottomCorner === 'true') {
-      cornerLayout = bottomCornerLayout(min,end,titleBottom,titleBottom-titleTop,anchorRight,anchorRight && data.sideArrow === 'true',width)
-      titleBottom = cornerLayout.titleBottom
-      baseline = cornerLayout.baseline
-      alignRight = !anchorRight
-      cornerLayout.sideArrow = data.sideArrow === 'true'
-      if (cornerLayout.sideArrow) arrowScale = (titleBottom-baseline+gap-sideGap)/bounds.height
-      const right = cornerLayout.split ? contentX-sideGap : cornerLayout.sideArrow ? contentX+titleWidth+sideGap+bounds.width*arrowScale
-        : contentX+(alignRight ? titleWidth : bounds.width*arrowScale)
-      const bottom = cornerLayout.sideArrow ? titleBottom : cornerLayout.arrowBottom
-      arrowBox = {left:right-bounds.width*arrowScale,right,bottom}
-      symbol.setAttribute('transform','translate(-11 -20)')
-      arrow.setAttribute('transform','translate('+arrowBox.left+' '+(bottom-bounds.height*arrowScale)+') scale('+arrowScale+')')
-      placement.textContent = cornerLayout.split ? 'Ruler above, arrow on left' : cornerLayout.sideArrow ? 'Ruler above · Arrow on right' : 'Arrow and ruler above'
-    } else if (mode === 'auto' && fitsAboveTitle(min,aspectRatio,titleTop,arrowHeight,sideGap)) {
-      const bottom = titleTop-sideGap
-      arrowBox = {left:contentX,right:contentX+bounds.width*arrowScale,bottom}
-      symbol.setAttribute('transform',`translate(${-bounds.x} ${-bounds.y})`)
-      arrow.setAttribute('transform',`translate(${contentX} ${bottom-arrowHeight}) scale(${arrowScale})`)
-      placement.textContent = 'Arrow above'
-    } else if (horizontal) {
-      // Borrow equal space from both outer segments for a forced narrow preview.
-      const left = total > middle ? x+(middle-total)/2 : anchorRight ? x+middle-total : x
-      alignRight = mode === 'right' || left+total/2 < Number(ruler.dataset.centerX)
-      const arrowX = alignRight ? left+stackWidth+sideGap : left
-      arrowBox = {left:arrowX,right:arrowX+bounds.width*arrowScale,bottom:barBottom}
-      contentX = alignRight ? left+stackWidth-titleWidth : left+total-stackWidth
-      symbol.setAttribute('transform',`translate(${-bounds.x} ${-bounds.y})`)
-      arrow.setAttribute('transform',`translate(${arrowX} ${bTop}) scale(${arrowScale})`)
-      placement.textContent = alignRight ? 'Arrow on right' : 'Arrow on left'
-      if (total > middle+2*width) placement.textContent += ' · Too wide for layout area'
-    } else {
-      const edgeX = contentX+(alignRight ? titleWidth : 0)
-      const nTop = baseline+Number(data.nOffset)
-      verticalArrow = {edgeX,nTop,arrowScale}
-      const arrowLeft = edgeX-(alignRight ? bounds.width*arrowScale : 0)
-      arrowBox = {left:arrowLeft,right:arrowLeft+bounds.width*arrowScale,
-        bottom:nTop+(bounds.y+bounds.height-109)*arrowScale}
-      symbol.setAttribute('transform',alignRight ? 'translate(-147 -109)' : 'translate(-11 -109)')
-      arrow.setAttribute('transform',`translate(${edgeX} ${nTop}) scale(${arrowScale})`)
-      placement.textContent = 'Arrow below'
-    }
-  }
-  title?.setAttribute('transform','translate('+contentX+' '+titleBottom+') scale('+factor+')')
-  const rulerX = alignRight ? contentX+titleWidth-spacing : contentX
-  ruler?.setAttribute('transform','translate('+rulerX+' '+baseline+')')
-  const courseInfo = preview.querySelector('#course-info')
-  const logo = preview.querySelector('#logo')
-  const credit = preview.querySelector('#credits')
-  const info = preview.querySelector('#game-info')
-  if (logo || credit || info || courseInfo) {
-    const stack = title || ruler ? {
-      left:Math.min(contentX,rulerX),right:Math.max(contentX+titleWidth,rulerX+spacing),
-      baseline:ruler ? baseline : titleBottom
-    } : null
-    const {logo:box,credit:label,info:panel,mode,overflow,arrowShift} = placeDetails(Number(logo?.dataset.ratio),Number(credit?.dataset.width),credit?.childElementCount,
-      {aspectRatio,left:x,right:x+middle,top:min+5,bottom:max-2,bottomCorner:cornerLayout,atTop:title?.dataset.alignTop==='true',frameLeft:Number(group.dataset.left),frameRight:Number(group.dataset.right),logoInset:Number(logo?.dataset.inset || 0),centerX:Number(ruler?.dataset.centerX ?? fullView[0]+fullView[2]/2)},stack,arrowBox,logoPosition.value)
-    if (arrowShift) {
-      const original = arrow.getAttribute('transform')
-      arrow.setAttribute('transform','translate('+arrowShift+' 0) '+original)
-    }
-    // Center a lower arrow in the open space beside a stacked information group.
-    if (verticalArrow && arrangement.value === 'auto' && mode === 'above' && box && box.y < arrowBox.bottom) {
-      const {edgeX,nTop,arrowScale} = verticalArrow
-      const groupRight = panel.x+Math.max(box.width,panel.width,Number(credit?.dataset.width || 0))
-      const gap = alignRight ? arrowBox.left-groupRight : panel.x-arrowBox.right
-      if (gap > 0) {
-        const shift = (alignRight ? -1 : 1)*gap/2
-        arrow.setAttribute('transform',`translate(${edgeX+shift} ${nTop}) scale(${arrowScale})`)
-      }
-    }
-    const infoY = cornerLayout?.courseTop ?? courseInfoTop(ruler ? baseline : titleBottom,arrowBox,box,label,credit?.childElementCount,panel)
-    courseInfo?.setAttribute('transform',`translate(${x+middle/2} ${infoY})`)
-    if (info) {
-      info.setAttribute('transform',`translate(${panel.x} ${panel.y})`)
-      if (logoPosition.value === 'auto') placement.textContent += ' ? '+logoPosition.querySelector('option[value='+mode+']').textContent
-      if (overflow) placement.textContent += ' · Information exceeds available space'
-    }
-    if (credit) {
-      credit.setAttribute('transform',label ? `translate(${label.x} ${label.y}) scale(${label.scale})` : 'scale(0)')
-      if (!label) placement.textContent += ' · No space for credits'
-    }
-    logo?.setAttribute('visibility',box ? 'visible' : 'hidden')
-    if (box) {
-      for (const [key,value] of Object.entries(box)) logo.setAttribute(key,value)
-    } else if (logo) placement.textContent += ' · No space for logo'
-  }
-}
 const layers = document.querySelectorAll('[data-layer]')
 function updateVisibility() {
   for (const toggle of layers) {
@@ -403,11 +282,13 @@ document.querySelector('#show-all').onclick = () => setAllVisible(true)
 const restoreDefaults = document.querySelector('#restore-defaults')
 restoreDefaults.onclick = () => {
   nameOffset.value = '0'
-  updateMapTitle()
+  disposition.value = 'vertical'
+  arrowSeparation.value = arrowSeparation.defaultValue
+  rulerSeparation.value = rulerSeparation.defaultValue
+  separation.value = separation.defaultValue
+  titleHeight.value = titleHeight.defaultValue
+  updateCorners()
   zoomAt(0)
-  arrangement.value = 'auto'
-  logoPosition.value = 'auto'
-  automaticWidth = true
   layoutColor.value = [...layoutColor.options].find(option=>option.defaultSelected).value
   updateLayoutColor()
   setAllVisible(false)
@@ -447,10 +328,14 @@ function displayMap(source,seed) {
   if (!nameOffset.options.length) {
     for (const offset of Object.keys(loadedMap.titles)) nameOffset.add(new Option(offset,offset))
   }
-  nameOffset.disabled = !preview.querySelector('#map-title')
-  updateMapTitle()
+  rulerTemplate = preview.querySelector('#ruler,#preview-ruler')
+  rulerTemplate.remove()
+  arrowTemplate = preview.querySelector('#north-arrow > g,#preview-arrow')
+  arrowSeparation.disabled = false
+  preview.querySelectorAll('#map-title,#north-arrow,#logo,#game-info,#credits,#course-info').forEach(node=>node.remove())
+  nameOffset.disabled = titleHeight.disabled = rulerSeparation.disabled = separation.disabled = false
   updateLayoutColor()
-  moveSegments()
+  updateCorners()
   message.textContent = 'Previewing map '+loadedMap.seed+' and course '+seed
 }
 
@@ -459,8 +344,6 @@ async function generate(newMap) {
   clearTimeout(marginTimer)
   revision++
   margin.disabled = true
-  outerWidth.disabled = true
-  segmentSizes.textContent = ''
   marginValue.textContent = margin.value+' m'
   const seed = courseSeed.value
   busy = true
