@@ -14,15 +14,21 @@ const regenerateMap = evaluating
 const tmp = join(import.meta.dirname, 'tmp_dir')
 const dir = evaluating ? join(tmp,'evaluation') : tmp
 const logoPath = join(tmp,'lostandfound_logo.png')
-// Capture the revision when the exporter module is loaded, even if HEAD changes later.
-const setterDir = new URL('../../course_setters/CourseSetter1/',import.meta.url)
-let setterHash = null
-try {
-  setterHash = execFileSync('git',['rev-parse','--verify','HEAD'],
-    {cwd:setterDir,encoding:'utf8',stdio:['ignore','pipe','ignore']}).trim()
-} catch {
-  console.warn('CourseSetter1 revision unavailable. Course credit may be omitted.')
+// Capture the revisions of the two imported exporters at startup. Scope Git's
+// ownership exception to this read and this exact directory on shared desktops.
+function exporterRevision(relativePath) {
+  const cwd = join(import.meta.dirname,relativePath)
+  if (!existsSync(join(cwd,'.git'))) return null
+  try {
+    return execFileSync('git',['-c','safe.directory='+cwd.replaceAll('\\','/'),'rev-parse','--verify','HEAD'],
+      {cwd,encoding:'utf8',stdio:['ignore','pipe','ignore']}).trim()
+  } catch {
+    console.warn('Revision unavailable for',cwd)
+    return null
+  }
 }
+const setterHash = exporterRevision('../../course_setters/CourseSetter1')
+const generatorHash = exporterRevision('../../map_generators/BoulderForestGenerator1')
 mkdirSync(dir, {recursive:true})
 const paths = ['boulders.csv','boulders_metadata.json','course_points.csv','course_points_metadata.json'].map(name => join(dir,name))
 
@@ -53,6 +59,11 @@ function previewMap() {
 function generateMap(seed) {
   if (!regenerateMap) throw Error('Map generation is temporarily disabled.')
   exportMap(seed, paths[0], paths[1])
+  const map = JSON.parse(readFileSync(paths[1],'utf8'))
+  if (!map.generation.git_commit_hash && generatorHash) {
+    map.generation.git_commit_hash = generatorHash
+    writeFileSync(paths[1],JSON.stringify(map,null,2)+'\n')
+  }
   return savedMap().id
 }
 
