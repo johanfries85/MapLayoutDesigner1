@@ -107,6 +107,12 @@ output{font-variant-numeric:tabular-nums}
 <label for="arrow-separation">horzArrowSepFactor</label>
 <input id="arrow-separation" type="range" min="0" max="2" step="0.01" value="1" disabled>
 <output for="arrow-separation"></output>
+<label for="vertical-arrow-y">vertArrowVertSpaceSepFactor</label>
+<input id="vertical-arrow-y" type="range" min="0" max="3" step="0.01" value="0.75" disabled>
+<output for="vertical-arrow-y"></output>
+<label for="vertical-arrow-x">vertArrowHorzSpaceSepFactor</label>
+<input id="vertical-arrow-x" type="range" min="0" max="3" step="0.01" value="1" disabled>
+<output for="vertical-arrow-x"></output>
 <label for="block-separation">textBlockSeparationFactor</label>
 <input id="block-separation" type="range" min="0" max="3" step="0.01" value="0.55" disabled>
 <output for="block-separation"></output>
@@ -206,6 +212,8 @@ const titleHeight = document.querySelector('#title-height')
 const separation = document.querySelector('#separation')
 const rulerSeparation = document.querySelector('#ruler-separation')
 const arrowSeparation = document.querySelector('#arrow-separation')
+const verticalArrowY = document.querySelector('#vertical-arrow-y')
+const verticalArrowX = document.querySelector('#vertical-arrow-x')
 const blockSeparation = document.querySelector('#block-separation')
 const revisionSeparation = document.querySelector('#revision-separation')
 let rulerTemplate, arrowTemplate, textBlock
@@ -283,6 +291,11 @@ function updateCorners() {
   const top = frame.y.baseVal.value+inset
   const bottom = frame.y.baseVal.value+frame.height.baseVal.value-inset-h/metresPerMm
   const arrowGap = h*arrowSeparation.valueAsNumber/metresPerMm
+  const gapY = h*verticalArrowY.valueAsNumber/metresPerMm
+  const gapX = h*verticalArrowX.valueAsNumber/metresPerMm
+  for (const slider of [verticalArrowY,verticalArrowX]) {
+    document.querySelector(`output[for="${slider.id}"]`).value = slider.valueAsNumber.toFixed(2)
+  }
   document.querySelector('output[for="arrow-separation"]').value = arrowSeparation.valueAsNumber.toFixed(2)
   const blockGap = h*blockSeparation.valueAsNumber/metresPerMm
   const revisionGap = h*revisionSeparation.valueAsNumber/metresPerMm
@@ -314,17 +327,18 @@ function updateCorners() {
       ? y+h/metresPerMm+gap-bounds.y+stroke/2
       : y-gap-(bounds.y+bounds.height)-stroke/2
     ruler.setAttribute('transform',`translate(${rulerX} ${rulerY})`)
+    const barEdge = row === 'top' ? rulerY+bounds.y+bounds.height+stroke/2 : rulerY+bounds.y-stroke/2
+    let blockInnerEdge
     if (textBlock && disposition.value !== 'horizontal') {
       const block = textBlock.group.cloneNode(true)
       const box = textBlock.bounds
       const blockX = x === left ? left : right+width/metresPerMm-box.width
-      const blockY = y === top
-        ? rulerY+bounds.y+bounds.height+stroke/2+blockGap
-        : rulerY+bounds.y-stroke/2-blockGap-box.height
+      blockInnerEdge = column === 'left' ? blockX+box.width : blockX
+      const blockY = row === 'top' ? barEdge+blockGap : barEdge-blockGap-box.height
       block.setAttribute('transform',`translate(${blockX} ${blockY-box.y})`)
       svg.append(block)
     }
-    if (disposition.value === 'vertical') continue
+    if (disposition.value === 'vertical' && !textBlock) continue
 
     const arrow = arrowTemplate.cloneNode(true)
     arrow.removeAttribute('id')
@@ -336,10 +350,16 @@ function updateCorners() {
     const symbol = arrow.getBBox()
     const arrowHeight = h/metresPerMm+gap+bounds.height+stroke
     const scale = arrowHeight/symbol.height
-    const arrowY = y === top ? y : y+h/metresPerMm-arrowHeight
-    const arrowX = x === left
-      ? rulerX+Number(ruler.dataset.spacing)+arrowGap
-      : rulerX-arrowGap-symbol.width*scale
+    let arrowX, arrowY
+    if (disposition.value === 'vertical') {
+      arrowY = row === 'top' ? barEdge+gapY : barEdge-gapY-arrowHeight
+      arrowX = column === 'left' ? blockInnerEdge+gapX : blockInnerEdge-gapX-symbol.width*scale
+    } else {
+      arrowY = y === top ? y : y+h/metresPerMm-arrowHeight
+      arrowX = x === left
+        ? rulerX+Number(ruler.dataset.spacing)+arrowGap
+        : rulerX-arrowGap-symbol.width*scale
+    }
     arrow.setAttribute('transform',`translate(${arrowX} ${arrowY}) scale(${scale}) translate(${-symbol.x} ${-symbol.y})`)
     if (textBlock && disposition.value === 'horizontal') {
       const fromLeft = column === 'left', fromTop = row === 'top'
@@ -353,6 +373,7 @@ function updateCorners() {
   }
 }
 disposition.onchange = nameOffset.onchange = updateCorners
+verticalArrowY.oninput = verticalArrowX.oninput = updateCorners
 revisionSeparation.oninput = blockSeparation.oninput = updateCorners
 arrowSeparation.oninput = titleHeight.oninput = rulerSeparation.oninput = separation.oninput = updateCorners
 function updateLayoutColor() {
@@ -403,6 +424,8 @@ restoreDefaults.onclick = () => {
   blockSeparation.value = blockSeparation.defaultValue
   revisionSeparation.value = revisionSeparation.defaultValue
   arrowSeparation.value = arrowSeparation.defaultValue
+  verticalArrowY.value = verticalArrowY.defaultValue
+  verticalArrowX.value = verticalArrowX.defaultValue
   rulerSeparation.value = rulerSeparation.defaultValue
   separation.value = separation.defaultValue
   titleHeight.value = titleHeight.defaultValue
@@ -454,6 +477,7 @@ function displayMap(source,seed) {
   blockSeparation.disabled = !textBlock
   revisionSeparation.disabled = !textBlock?.credits
   arrowSeparation.disabled = false
+  verticalArrowY.disabled = verticalArrowX.disabled = !textBlock
   preview.querySelectorAll('#map-title,#north-arrow,#logo,#game-info,#credits,#course-info').forEach(node=>node.remove())
   nameOffset.disabled = titleHeight.disabled = rulerSeparation.disabled = separation.disabled = false
   updateLayoutColor()
