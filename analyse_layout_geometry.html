@@ -1,0 +1,248 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Analyse layout geometry</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#eff3f2;color:#163d38;font:14px/1.45 system-ui;font-variant-numeric:tabular-nums}
+main{max-width:1580px;margin:auto;padding:20px}
+h1,h2,p{margin:0}h1{font-size:23px}h2{font-size:16px}small,.hint{color:#536e69;font-size:13px}
+header,.row,.tools{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header{justify-content:space-between;margin-bottom:15px}
+section,.tools{background:white;border:1px solid #d5e1dd;padding:16px;border-radius:12px;min-width:0}
+.tools{gap:14px 20px;margin-bottom:14px}
+label{display:inline-flex;align-items:center;gap:5px}
+button,select,input{font:inherit;accent-color:#08786c}
+button,select,input[type=number]{background:white;border:1px solid #b9cfc9;color:inherit;padding:6px 9px;border-radius:6px}
+button,select,input[type=range]{cursor:pointer}
+button:hover{background:#e2f4ef}
+input[type=number]{width:118px}
+#heightControl{flex:1;min-width:230px}input[type=range]{flex:1;min-width:90px}
+output{min-width:72px;font-weight:650}
+.grid{display:grid;grid-template-columns:1.35fr 1fr;gap:14px}
+#plots{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:12px 0}
+figure{margin:0;min-width:0;background:#f8faf9;border-radius:8px;padding:8px}
+figcaption{display:flex;justify-content:space-between;gap:4px;flex-wrap:wrap;font-size:13px}
+svg{display:block;width:100%;overflow:visible;font:12px system-ui;fill:#465f5c}
+figure svg{cursor:crosshair;touch-action:none}
+.row{justify-content:space-between}.toggles{font-size:13px;margin-top:12px;gap:6px 14px}
+.sample{width:20px;border-top:3px solid #00786c}.fit{border-top:3px dashed #c24e13}
+#geometry{margin:10px auto;max-height:380px}
+#stats{margin-top:10px;font-size:15px}
+.scroll{overflow-x:auto}table{width:100%;border-collapse:collapse;text-align:right;white-space:nowrap;margin:10px 0}
+th,td{padding:7px;border-bottom:1px solid #e3ebe8}th{font-size:12px;color:#516964}
+th:first-child,td:first-child{text-align:left}
+td button{width:100%;padding:5px 8px}
+.over{background:#fff0df;color:#963704}
+button[aria-pressed=true]{background:#164f47;color:white}
+#error{color:#a52c14}
+@media(max-width:1050px){.grid{grid-template-columns:1fr}#geometry{max-height:440px}}
+@media(max-width:600px){main{padding:8px}section{padding:10px}#plots{grid-template-columns:1fr}th,td{padding:4px;font-size:12px}}
+</style>
+<main>
+<header><h1>Analyse layout geometry</h1><strong id="title"></strong></header>
+<div class="tools">
+  <label>Disposition <select id="mode"><option value="H">Horizontal</option><option value="I" selected>Intermediate</option><option value="V">Vertical</option></select></label>
+  <label>Corner <select id="corner"><option value="TL">Top left</option><option value="TR">Top right</option><option value="BL">Bottom left</option><option value="BR">Bottom right</option></select></label>
+  <label>Approximation <select id="model"><option value="piecewise">Individual breakpoints</option><option value="single">Single line</option></select></label>
+  <label>Map seed <input type="number" id="seed" value="1" min="1" max="4294967295" required list="seeds"></label>
+  <datalist id="seeds"><option>1</option><option>12</option><option>123</option><option>1234</option></datalist>
+  <label id="heightControl">H <input id="height" type="range" min="0" max="500" value="250"><output id="hValue"></output></label>
+</div>
+<p id="error" role="status">Measuring geometry…</p>
+<div class="grid" id="workspace" hidden>
+  <section>
+    <div class="row"><h2>Polygon dimensions</h2><label><input id="compare" type="checkbox"> Compare corners</label></div>
+    <div class="tools toggles" style="border:0;padding:0">
+      <label><input id="exact" type="checkbox" checked><span class="sample"></span>Exact</label>
+      <label><input id="fit" type="checkbox" checked><span class="sample fit"></span>Affine fit</label>
+      <span id="legend"></span>
+    </div>
+    <div id="plots"></div>
+    <p class="hint">Both axes in metres. Click or drag inside a plot to set H. Coincident curves overlap.</p>
+  </section>
+  <section>
+    <div class="row"><h2 id="code"></h2><span id="width"></span></div>
+    <div class="row toggles">
+      <label><input id="objects" type="checkbox" checked> Component rectangles</label>
+      <label><input id="buffer" type="checkbox" checked> Exclusion buffer</label>
+    </div>
+    <svg id="geometry" viewBox="0 0 560 365" role="img" aria-label="Corner polygon and component bounds"></svg>
+    <div class="row" id="stats"></div>
+    <p class="hint">All corners face the same way here. The G3 corner is the origin. Both axes point into the map.</p>
+  </section>
+  <section>
+    <div class="row"><h2>Coefficients · a × H + b</h2><span id="samples"></span></div>
+    <div class="scroll"><table>
+      <thead><tr><th>Parameter</th><th>a₁</th><th>b₁</th><th>HLim</th><th>a₂</th><th>b₂</th><th>Max (m)</th><th>RMS (m)</th></tr></thead>
+      <tbody id="coefficients"></tbody>
+    </table></div>
+    <p class="hint">Use line 1 below HLim and line 2 from HLim onwards. ∞ means one line. Individual breakpoints are fitted when a single line’s maximum error exceeds 1 m. Intercepts and HLim are in metres.</p>
+  </section>
+  <section>
+    <div class="row"><h2>Maximum boundary discrepancy (m)</h2><button id="worst">Show worst H</button></div>
+    <div class="scroll"><table>
+      <thead><tr><th>Corner</th><th>Horizontal</th><th>Intermediate</th><th>Vertical</th></tr></thead>
+      <tbody id="matrix"></tbody>
+    </table></div>
+    <p class="hint">Select a cell to inspect its worst sample. Amber marks values above 20 m. The symmetric Hausdorff distance is unchanged by applying the same buffer to both polygons.</p>
+  </section>
+</div>
+</main>
+<script type="module">
+const $ = id=>document.getElementById(id)
+const enabled = id=>$(id).checked
+const names = ['W · Width','D · Depth','A · Horizontal cut','B · Vertical cut','R · Buffer']
+const colors = {TL:'#6366bb',TR:'#ae4374',BL:'#2365a1',BR:'#947016'}
+const green='#00786c', orange='#c24e13'
+const fmt=(n,d=2)=>Number(n.toFixed(d)).toFixed(d)
+const line=(x,y,u,v,color='#d6e1de',style='')=>`<line x1="${x}" y1="${y}" x2="${u}" y2="${v}" stroke="${color}" ${style}/>`
+const text=(x,y,value,anchor='middle',style='')=>`<text x="${x}" y="${y}" text-anchor="${anchor}" ${style}>${value}</text>`
+let data, revision=0
+function current(){return data.configurations.find(c=>c.code===$('corner').value+'-'+$('mode').value)}
+function fitted(c,h){return c.fits.map(f=>h<f.HLim ? f.a1*h+f.b1 : f.a2*h+f.b2)}
+function segments(f,lo,hi) {
+  const end=Math.min(hi,f.HLim)
+  const lines=[[lo,f.a1*lo+f.b1,end,f.a1*end+f.b1]]
+  if(end<hi)lines.push([end,f.a2*end+f.b2,hi,f.a2*hi+f.b2])
+  return lines
+}
+function plot(k,c,index,series) {
+  const hs=data.heights, last=hs.length-1
+  const values=series.flatMap(s=>[...s.rows.map(r=>r[k]),...segments(s.fits[k],hs[0],hs[last]).flatMap(l=>[l[1],l[3]])])
+  const at=h=>x(last*(h-hs[0])/(hs[last]-hs[0]))
+  const lo=Math.min(...values), hi=Math.max(...values), pad=Math.max(1,(hi-lo)*0.08)
+  const x=i=>52+270*i/last, y=v=>153-136*(v-lo+pad)/(hi-lo+2*pad)
+  let svg=''
+  for(let j=0;j<=4;j++){
+    const v=lo-pad+(hi-lo+2*pad)*j/4
+    svg+=line(52,y(v),322,y(v))+text(46,y(v)+4,fmt(v,hi-lo<5?1:0),'end')
+    const i=last*j/4
+    svg+=text(x(i),172,fmt(hs[i],1))
+  }
+  svg+=text(187,190,'H (m)')
+  for(const s of series){
+    const ink=s===c?green:colors[s.code.slice(0,2)]
+    if(enabled('exact')) svg+=`<polyline fill="none" stroke="${ink}" stroke-width="${s===c?2.5:1.5}" points="${s.rows.map((r,i)=>x(i)+','+y(r[k])).join(' ')}"/>`
+    if(enabled('fit')) {
+      for(const [h1,v1,h2,v2] of segments(s.fits[k],hs[0],hs[last])) {
+        svg+=line(at(h1),y(v1),at(h2),y(v2),s===c?orange:ink,'stroke-width="2" stroke-dasharray="6 4"')
+      }
+      const limit=s.fits[k].HLim
+      if(s===c && Number.isFinite(limit)) svg+=line(at(limit),10,at(limit),154,orange,'stroke-dasharray="2 3"')
+    }
+  }
+  svg+=line(x(index),10,x(index),154,'#183b36','stroke-dasharray="3 3"')
+  if(enabled('exact')) svg+=`<circle cx="${x(index)}" cy="${y(c.rows[index][k])}" r="4" fill="${green}" stroke="white"/>`
+  return `<figure><figcaption><b>${names[k]}</b><span>${fmt(c.rows[index][k])} m</span></figcaption><svg viewBox="0 0 345 198">${svg}</svg></figure>`
+}
+
+function diagram(c,i,h) {
+  const [w,d,a,b,error]=c.rows[i], r=h*c.factor, fit=fitted(c,h)
+  const scale=Math.min(410/Math.max(w,fit[0]),220/Math.max(d,fit[1]),42/r)
+  const ox=77,oy=68,X=x=>ox+x*scale,Y=y=>oy+y*scale
+  const outline=([w,d,a,b])=>`M${ox} ${oy} H${X(w)} V${Y(d-b)} L${X(w-a)} ${Y(d)} H${ox} Z`
+  let svg=''
+  for(const [key,shape,color] of [['exact',[w,d,a,b],green],['fit',fit,orange]]){
+    if(!enabled(key)) continue
+    if(enabled('buffer')) svg+=`<path d="${outline(shape)}" fill="none" stroke="${color}" stroke-width="${2*r*scale}" stroke-linejoin="round" opacity=".14"/>`
+    svg+=`<path d="${outline(shape)}" fill="${key==='exact'?'#f3fcfa':'none'}" stroke="${color}" stroke-width="2" ${key==='fit'?'stroke-dasharray="7 4"':''}/>`
+  }
+  if(enabled('objects')) for(const [name,first] of Object.entries(c.first)){
+    // Component edges are affine even when the optimal cut changes.
+    const {x,y,w,d}=Object.fromEntries(Object.keys(first).map(k=>[k,first[k]+(c.last[name][k]-first[k])*i/(c.rows.length-1)]))
+    const label={title:'Title',ruler:'Ruler',arrow:'N',credits:'Revisions',info:'Info',logo:'Logo',course:'Course'}[name]
+    svg+=`<rect x="${X(x)}" y="${Y(y)}" width="${w*scale}" height="${d*scale}" fill="#b9d1ce" fill-opacity=".4" stroke="#698d89"><title>${label} · ${fmt(w)} × ${fmt(d)} m</title></rect>`
+    svg+=text(X(x+w/2),Y(y+d/2)+3,label,'middle','font-size="10"')
+  }
+  function dimension(x,y,u,v,label){
+    const vertical=x===u
+    return line(x,y,u,v,'#546d69')+[0,1].map(t=>{
+      const a=t?u:x,b=t?v:y
+      return vertical?line(a-4,b,a+4,b,'#546d69'):line(a,b-4,a,b+4,'#546d69')
+    }).join('')+text((x+u)/2,(y+v)/2-5,label,'middle',vertical?`transform="rotate(-90 ${x} ${(y+v)/2})"`:'')
+  }
+  svg+=dimension(ox,16,X(w),16,'W '+fmt(w,1))
+  svg+=dimension(22,oy,22,Y(d),'D '+fmt(d,1))
+  svg+=dimension(X(w-a),Y(d)+54,X(w),Y(d)+54,'A '+fmt(a,1))
+  svg+=dimension(X(w)+55,Y(d-b),X(w)+55,Y(d),'B '+fmt(b,1))
+  svg+=text(ox-6,oy-5,'G3','end')
+  if(enabled('buffer')) svg+=dimension(ox,oy+18,ox-r*scale,oy+18,'R')
+  $('geometry').innerHTML=svg
+  $('stats').innerHTML=`<span>R = ${fmt(c.factor)} H = ${fmt(r)} m</span><strong>Discrepancy ${fmt(error)} m</strong>`
+}
+
+function render(){
+  if(!data)return
+  const c=current(),i=Number($('height').value),h=data.heights[i]
+  $('hValue').value=fmt(h)+' m'
+  $('height').setAttribute('aria-valuetext',fmt(h)+' metres')
+  $('code').textContent=c.code+' · Corner polygon'
+  $('width').textContent='Title width '+fmt(h*data.aspect,1)+' m'
+  const others=enabled('compare')?data.configurations.filter(s=>s!==c&&s.code.endsWith(c.code.at(-1))):[]
+  $('legend').innerHTML=others.map(s=>`<b style="color:${colors[s.code.slice(0,2)]}">${s.code.slice(0,2)}</b>`).join(' · ')
+  $('plots').innerHTML=[0,1,2,3].map(k=>plot(k,c,i,[...others,c])).join('')
+  diagram(c,i,h)
+  $('coefficients').innerHTML=c.fits.map((f,k)=>
+    `<tr><th>${names[k]}</th>${[f.a1,f.b1,f.HLim,f.a2,f.b2,f.max,f.rms].map((n,j)=>
+      `<td title="${n}">${n===Infinity?'∞':fmt(n,j===0||j===3?5:3)}</td>`).join('')}</tr>`).join('')
+  for(const button of $('matrix').querySelectorAll('button'))button.setAttribute('aria-pressed',button.dataset.code===c.code)
+}
+function worst(){
+  $('height').value=current().worst
+  render()
+}
+$('worst').onclick=worst
+$('matrix').onclick=e=>{
+  const code=e.target.dataset.code
+  if(!code)return
+  $('corner').value=code.slice(0,2)
+  $('mode').value=code.at(-1)
+  worst()
+}
+let chart
+function scrub(e){
+  if(!chart)return
+  const x=(e.clientX-chart.left)*345/chart.width
+  $('height').value=Math.round((x-52)/270*(data.heights.length-1))
+  render()
+}
+$('plots').onpointerdown=e=>{
+  const svg=e.target.closest('svg')
+  if(!svg)return
+  chart=svg.getBoundingClientRect()
+  $('plots').setPointerCapture(e.pointerId)
+  scrub(e)
+}
+$('plots').onpointermove=scrub
+$('plots').onlostpointercapture=()=>{chart=null}
+for(const id of ['corner','mode','height','compare','exact','fit','objects','buffer'])$(id).oninput=render
+async function load(){
+  const request=++revision
+  if(!$('seed').reportValidity())return
+  $('error').textContent='Measuring geometry…'
+  try{
+    const response=await fetch('/geometry?seed='+$('seed').valueAsNumber+'&fit='+$('model').value)
+    if(!response.ok)throw Error(await response.text())
+    const next=JSON.parse(await response.text(),(key,value)=>key==='HLim'&&value==='Infinity'?Infinity:value)
+    if(request!==revision)return
+    data=next
+    $('title').textContent=data.title+' · Aspect ratio '+fmt(data.aspect,3)
+    $('height').max=data.heights.length-1
+    $('samples').textContent=data.heights.length+' samples'
+    $('matrix').innerHTML=['TL','TR','BL','BR'].map(corner=>`<tr><th>${corner}</th>`+data.configurations.filter(c=>c.code.startsWith(corner)).map(c=>{
+      const error=c.rows[c.worst][4]
+      return `<td><button class="${error>20?'over':''}" data-code="${c.code}" title="${c.code} at H = ${fmt(data.heights[c.worst])} m">${fmt(error)}</button></td>`
+    }).join('')+'</tr>').join('')
+    $('workspace').hidden=false
+    render()
+    $('error').textContent=''
+  }catch(error){$('error').textContent=error.message}
+}
+$('seed').onchange=load
+$('model').onchange=load
+$('seed').onkeydown=e=>{if(e.key==='Enter')e.target.blur()}
+load()
+</script>
+</html>

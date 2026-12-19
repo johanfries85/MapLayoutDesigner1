@@ -95,8 +95,8 @@ if (!evaluating && !finalMap && process.argv.length > 2) {
   console.log('Generated course map in memory.')
 } else {
   const port = finalMap ? 4177 : evaluating ? 4176 : 4175
-  const origin = 'http://127.0.0.1:'+port
-  createServer((req,res) => {
+  const server = createServer((req,res) => {
+    const origin = 'http://127.0.0.1:'+server.address().port
     const url = new URL(req.url,origin)
     res.setHeader('Cache-Control','no-store')
     if (req.method === 'GET' && url.pathname === '/') {
@@ -129,14 +129,21 @@ if (!evaluating && !finalMap && process.argv.length > 2) {
         const course = JSON.parse(readFileSync(paths[3],'utf8'))
         const points = readFileSync(paths[2],'utf8').trim().split(/\r?\n/).slice(1)
           .map(row=>row.split(',').map(Number))
-        const courseMargin = Number(url.searchParams.get('courseMargin') ?? layoutDefaults.courseMargin)
+        const courseLayoutMargin = Number(url.searchParams.get('courseLayoutMargin') ?? layoutDefaults.courseLayoutMargin)
         const title = titleOutline(savedMap().seed).title
-        const results = evaluate_layout_configurations(points,courseMargin,title,!course.isPortraitOrientation,margin)
+        const results = evaluate_layout_configurations(points,courseLayoutMargin,title,!course.isPortraitOrientation,margin)
         return res.writeHead(200,{'Content-Type':'application/json'}).end(JSON.stringify({svg,results}))
       }
       res.writeHead(200,{'Content-Type':'image/svg+xml'}).end(svg)
     } catch (error) {
       res.writeHead(400,{'Content-Type':'text/plain'}).end(error.message)
     }
-  }).listen(port,'127.0.0.1',()=>console.log('Open',origin))
+  })
+  server.once('error',error=>{
+    if (error.code !== 'EADDRINUSE') throw error
+    console.log('Port',port,'is busy. Using a free port instead.')
+    server.listen(0,'127.0.0.1')
+  })
+  server.on('listening',()=>console.log('Open http://127.0.0.1:'+server.address().port))
+  server.listen(port,'127.0.0.1')
 }

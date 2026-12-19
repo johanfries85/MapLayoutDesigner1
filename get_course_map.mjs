@@ -1,5 +1,6 @@
 import { evaluate_layout_configurations, configurationBoxes, select_layout_configuration,
-  defaultCourseMargin, boulderRemovalArea, polygonClearance } from './evaluate_layout_configurations.mjs'
+  defaultCourseLayoutMargin, courseRemovalArea, polygonClearance } from './evaluate_layout_configurations.mjs'
+import { parametersForTitle } from './layout_configuration_parameters.mjs'
 import { execFileSync } from 'node:child_process'
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -301,13 +302,13 @@ function drawDetails(png,generation,course,layout,metrics,ruler,arrow) {
 }
 
 // Ground metres. The design tools may override these for experiments.
-export const layoutDefaults = Object.freeze({marginMetres:42,courseMargin:defaultCourseMargin})
+export const layoutDefaults = Object.freeze({marginMetres:42,courseLayoutMargin:defaultCourseLayoutMargin})
 const defaultColor = '#dd5400'
 
-export function get_course_map(mapPath, mapMetadataPath, coursePath, courseMetadataPath, logoPath, courseName = '', mapLayoutColor = defaultColor, courseMargin = defaultCourseMargin) {
-  if (!Number.isFinite(courseMargin) || courseMargin < 0) throw new RangeError('Invalid courseMargin')
+export function get_course_map(mapPath, mapMetadataPath, coursePath, courseMetadataPath, logoPath, courseName = '', mapLayoutColor = defaultColor, courseLayoutMargin = defaultCourseLayoutMargin) {
+  if (!Number.isFinite(courseLayoutMargin) || courseLayoutMargin < 0) throw new RangeError('Invalid courseLayoutMargin')
   return renderCourseMap(mapPath,mapMetadataPath,coursePath,courseMetadataPath,logoPath,courseName,
-    mapLayoutColor,false,layoutDefaults.marginMetres,courseMargin)
+    mapLayoutColor,false,layoutDefaults.marginMetres,courseLayoutMargin)
 }
 
 export function previewCourseMap(mapPath, mapMetadataPath, coursePath, courseMetadataPath, logoPath, courseName = '', marginMetres = layoutDefaults.marginMetres) {
@@ -315,7 +316,7 @@ export function previewCourseMap(mapPath, mapMetadataPath, coursePath, courseMet
     defaultColor,true,marginMetres)
 }
 
-function renderCourseMap(mapPath,mapMetadataPath,coursePath,courseMetadataPath,logoPath,courseName,mapLayoutColor,preview,marginMetres,courseMargin) {
+function renderCourseMap(mapPath,mapMetadataPath,coursePath,courseMetadataPath,logoPath,courseName,mapLayoutColor,preview,marginMetres,courseLayoutMargin) {
   if (logoPath && typeof logoPath === 'object' && !(logoPath instanceof URL)) throw Error('Expected a logo path')
   if (typeof courseName !== 'string') throw Error('Expected courseName to be a string')
   if (!Number.isFinite(marginMetres) || marginMetres < 25 || marginMetres >= 1485)
@@ -348,7 +349,7 @@ function renderCourseMap(mapPath,mapMetadataPath,coursePath,courseMetadataPath,l
   const points = route.map(project)
   const outline = !preview && titleOutline(map.generation?.seed)
   const {info,area,layout,ruler,northArrow,details,courseInfo,title,selection,boxes} = outline
-    ? selectedArtwork(route,outline,width,height,inset,map,course,logoPath,courseName,courseLength,courseMargin)
+    ? selectedArtwork(route,outline,width,height,inset,map,course,logoPath,courseName,courseLength,courseLayoutMargin)
     : previewArtwork(course,map,width,height,metresPerMm,marginMetres,project,inset,logoPath,courseName,courseLength)
   const segments = preview && area ? segmentGuides(area,project,metresPerMm,layout) : ''
   const overlay = info
@@ -360,8 +361,9 @@ function renderCourseMap(mapPath,mapMetadataPath,coursePath,courseMetadataPath,l
   const halfG3Width = width/2*metresPerMm-marginMetres
   const halfG3Height = height/2*metresPerMm-marginMetres
   const [corner,mode] = selection?.configuration.split('-') ?? []
-  const removal = selection && boulderRemovalArea(corner,mode,selection.goodnessNumber,
-    (outline.x2-outline.x1)/outline.inkHeight)
+  const aspect = selection && (outline.x2-outline.x1)/outline.inkHeight
+  const removal = selection && courseRemovalArea(corner,mode,selection.goodnessNumber,
+    aspect,parametersForTitle(outline.title,aspect))
   for (const [x,y] of boulders) {
     extent = Math.max(extent, Math.abs(x)/metresPerMm, Math.abs(y)/metresPerMm)
     const insideG3 = Math.abs(x) <= halfG3Width && Math.abs(y) <= halfG3Height
@@ -388,7 +390,7 @@ function renderCourseMap(mapPath,mapMetadataPath,coursePath,courseMetadataPath,l
     preview_mm: {left,top,width:canvasWidth,height:canvasHeight},
     map_layout_color: mapLayoutColor,
     layout_area_m: area,
-    ...(selection ? {layout_configuration:selection,layout_boxes_mm:boxes,course_margin_m:courseMargin} : {}),
+    ...(selection ? {layout_configuration:selection,layout_boxes_mm:boxes,course_margin_m:courseLayoutMargin} : {}),
     logo_mm: details.box ?? null,
     credits_mm: details.credit ?? null,
     information_layout: details.mode ?? null,
@@ -507,10 +509,10 @@ function previewArtwork(course,map,width,height,metresPerMm,marginMetres,project
   return {info,area,layout,ruler,northArrow,details,courseInfo,title}
 }
 
-function selectedArtwork(route,outline,width,height,inset,map,course,logoPath,courseName,courseLength,courseMargin) {
-  const results = evaluate_layout_configurations(route,courseMargin,outline.title,!course.isPortraitOrientation,layoutDefaults.marginMetres)
+function selectedArtwork(route,outline,width,height,inset,map,course,logoPath,courseName,courseLength,courseLayoutMargin) {
+  const results = evaluate_layout_configurations(route,courseLayoutMargin,outline.title,!course.isPortraitOrientation,layoutDefaults.marginMetres)
   const selection = select_layout_configuration(results)
-  if (!selection) throw Error('No feasible layout configuration at the required course margin of '+courseMargin+' m')
+  if (!selection) throw Error('No feasible layout configuration at the required course margin of '+courseLayoutMargin+' m')
   const boxes = configurationBoxes(selection,outline,width,height,inset)
   const [corner,mode] = selection.configuration.split('-')
   const t = boxes.title, a = boxes.arrow, c = boxes.course

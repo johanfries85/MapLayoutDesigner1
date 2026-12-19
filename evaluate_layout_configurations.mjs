@@ -1,7 +1,8 @@
 import { largestEmptyTriangle, boulderExclusionRangeFactors } from './logo_layout.mjs'
 import { measureTitleText } from './title_outline.mjs'
+import { parametersForTitle, fittedRemovalArea } from './layout_configuration_parameters.mjs'
 
-export const defaultCourseMargin = 400 // ground metres
+export const defaultCourseLayoutMargin = 400 // ground metres
 
 // Ground metres. Each corner has its own coordinates increasing toward the
 // opposite corner. These fixed print envelopes model the default preview,
@@ -127,15 +128,20 @@ export function polygonClearance(points,polygon) {
 }
 
 // Coordinates in metres, measured inward from the selected G3 corner.
-export function boulderRemovalArea(corner,mode,h,aspect) {
+export function boulderRemovalArea(corner,mode,h,aspect,namedBoxes) {
   const disposition = {H:'horizontal',I:'intermediate',V:'vertical'}[mode]
   return {
-    polygon:cornerPolygon(components(corner,mode,h,h*aspect)),
+    polygon:cornerPolygon(components(corner,mode,h,h*aspect,namedBoxes)),
     radius:h*boulderExclusionRangeFactors[disposition]
   }
 }
 
-function evaluateCorner(points,margin,corner,mode,aspect,w,d) {
+export function courseRemovalArea(corner,mode,h,aspect,configurations) {
+  return configurations ? fittedRemovalArea(configurations[corner+'-'+mode],h)
+    : boulderRemovalArea(corner,mode,h,aspect)
+}
+
+function evaluateCorner(points,margin,corner,mode,aspect,w,d,configurations) {
   const min = 1000/aspect, max = 1250/aspect
   const first = components(corner,mode,min,1000)
   const last = components(corner,mode,max,1250)
@@ -155,16 +161,20 @@ function evaluateCorner(points,margin,corner,mode,aspect,w,d) {
   const distance = h => {
     // The boulderRemovalArea is the polygon expanded by a disk of radius H*factor.
     // Subtracting the radius accounts for rounded corners as well as straight edges.
-    const {polygon,radius} = boulderRemovalArea(corner,mode,h,aspect)
+    const {polygon,radius} = courseRemovalArea(corner,mode,h,aspect,configurations)
     return polygonClearance(points,polygon)-radius
   }
-  // The supporting objects for the diagonal can switch as H changes.
-  // Search downwards, refining the first feasible interval rather than
-  // assuming global monotonicity. Always include both exact endpoints.
+  // Sample both sides of every jump so refinement stays on one branch.
   const steps = Math.max(1,Math.ceil((high-low)/0.02))
+  const heights = Array.from({length:steps+1},(_,i)=>i===steps ? low : high-(high-low)*i/steps)
+  if (configurations) {
+    for (const {HLim} of Object.values(configurations[corner+'-'+mode])) {
+      if (HLim>low && HLim<=high) heights.push(HLim,Math.max(low,HLim-1e-10))
+    }
+    heights.sort((a,b)=>b-a)
+  }
   let previous = high, best = 0
-  for (let i=0;i<=steps;i++) {
-    let h = i===steps ? low : high-(high-low)*i/steps
+  for (let h of heights) {
     let gap = distance(h)
     if (gap>=margin-1e-9) {
       while (previous-h>1e-8) {
@@ -193,17 +203,18 @@ function evaluateCorner(points,margin,corner,mode,aspect,w,d) {
  * For infeasible results report the best sampled clearance instead,
  * or null when no permitted title height fits the frame.
  */
-export function evaluate_layout_configurations(pointSequence,courseMargin=defaultCourseMargin,title,isLandscape,frameMargin=42) {
+export function evaluate_layout_configurations(pointSequence,courseLayoutMargin=defaultCourseLayoutMargin,title,isLandscape,frameMargin=42) {
   if (!Array.isArray(pointSequence) || !pointSequence.length ||
       pointSequence.some(p=>!Array.isArray(p) || p.length!==2 || !p.every(Number.isFinite)))
     throw new TypeError('Expected a nonempty sequence of finite [x,y] pairs')
-  if (!Number.isFinite(courseMargin) || courseMargin < 0) throw new RangeError('Invalid courseMargin')
+  if (!Number.isFinite(courseLayoutMargin) || courseLayoutMargin < 0) throw new RangeError('Invalid courseLayoutMargin')
   if (typeof isLandscape !== 'boolean') throw new TypeError('Expected boolean isLandscape')
   if (!Number.isFinite(frameMargin) || frameMargin < 25 || frameMargin >= 1485)
     throw new RangeError('frameMargin must fit the 25 m frame and leave space inside G3')
   if (typeof title !== 'string' || !title.trim()) throw new TypeError('Expected a title')
   const {x1,x2,inkHeight} = measureTitleText(title)
   const aspect = (x2-x1)/inkHeight
+  const configurations = parametersForTitle(title,aspect)
   if (!(aspect > 0 && Number.isFinite(aspect))) throw new RangeError('Invalid title dimensions')
   const w = (isLandscape ? 4200 : 2970)-2*frameMargin
   const d = (isLandscape ? 2970 : 4200)-2*frameMargin
@@ -212,7 +223,7 @@ export function evaluate_layout_configurations(pointSequence,courseMargin=defaul
       w/2+(corner[1]==='L' ? x : -x), d/2+(corner[0]==='T' ? -y : y)
     ])
     return ['H','I','V'].map(mode=>{
-      const result = evaluateCorner(points,courseMargin,corner,mode,aspect,w,d)
+      const result = evaluateCorner(points,courseLayoutMargin,corner,mode,aspect,w,d,configurations)
       const {goodnessNumber,minimumDistance} = result ?? {goodnessNumber:null,minimumDistance:null}
       const feasible = goodnessNumber !== null
       return {configuration:corner+'-'+mode,feasible,goodnessNumber,minimumDistance}

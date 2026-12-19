@@ -106,3 +106,34 @@ test('invalid inputs are rejected',()=>{
     assert.throws(()=>evaluate(...args))
   }
 })
+
+import { parametersForTitle, fittedRemovalArea } from './layout_configuration_parameters.mjs'
+import saved from './layout_configuration_parameters.json' with {type:'json'}
+
+test('the fitted area switches branches at HLim and requires matching title proportions',()=>{
+  const group = saved.groups[103]
+  const fits = parametersForTitle('Boulder Forest 973',group.aspect)['BR-V']
+  for (const [i,key] of ['W','D','A','B','R'].entries()) {
+    const {a1,b1,HLim,a2,b2} = fits[key]
+    if (HLim===99999999) continue
+    for (const h of [HLim-1e-10,HLim]) {
+      const {polygon:p,radius} = fittedRemovalArea(fits,h)
+      const w = p[1][0], d = p[4][1]
+      close([w,d,w-p[3][0],d-p[2][1],radius][i],h<HLim ? a1*h+b1 : a2*h+b2)
+    }
+  }
+  assert.equal(parametersForTitle('Boulder Forest 973',group.aspect+1),null)
+  assert.equal(parametersForTitle('Boulder Forest 10000',group.aspect),null)
+  assert.equal(parametersForTitle('Other title',group.aspect),null)
+})
+
+test('reported distances use saved geometry when the title matches',t=>{
+  const fits = parametersForTitle(title,aspect)
+  if (!fits) return t.skip('Reference font unavailable')
+  const point = [1800,1200]
+  for (const result of evaluate([local(...point)],0,title,true)) {
+    if (!result.configuration.startsWith('TL-')) continue
+    const {polygon,radius} = fittedRemovalArea(fits[result.configuration],1250/aspect)
+    close(result.minimumDistance,polygonClearance([point],polygon)-radius)
+  }
+})

@@ -1,5 +1,25 @@
 # Map Layout Designer
 
+## Analyse layout geometry
+
+Run `npm.cmd run analyse_layout_geometry` and open http://127.0.0.1:4178.
+This tool needs no generated files or sibling repositories. The seed determines
+the title aspect ratio. Try 1, 12, 123 and 1234 to compare title lengths.
+
+The four plots show the polygon width W, depth D and the two legs A and B
+of the removed triangle in local corner coordinates. Drag across a plot or
+adjust H to inspect a sample. The default model fits each parameter separately.
+It keeps one line for maximum absolute errors up to 1 m. Otherwise it chooses
+the split with the lowest total squared error, with at least two samples per
+line. HLim is midway between adjacent samples. Use the first line below HLim
+and the second at or above it. Jumps are allowed. A single line uses Infinity
+for HLim and zero for both second coefficients. Choose **Single line** for
+comparison. Select a matrix cell to jump to the largest
+sampled discrepancy for that configuration. Linear fits use 501 equally
+spaced samples over the 1,000–1,250 m title width range. The reported maxima
+apply to these samples and are not bounds between samples. The fitted
+polygons are for analysis only. Course evaluation still uses the original geometry.
+
 ## Test the final course map
 
 Run `npm.cmd run test_get_course_map` and open http://127.0.0.1:4177.
@@ -80,7 +100,7 @@ length appear together in course purple at 13 pt. The length sums
 straight legs between successive final course points in metres. The label
 rounds to the nearest metre and `metaData.course_length_m` retains full precision.
 The optional seventh argument is the map layout color. The eighth argument,
-`courseMargin`, sets the minimum course clearance in metres and defaults to 400.
+`courseLayoutMargin`, sets the minimum course clearance in metres and defaults to 400.
 Pass `undefined` for the color to use the default orange with a custom margin.
 The preview
 automatically uses `tmp_dir/lostandfound_logo.png` when present.
@@ -214,3 +234,19 @@ For each axis, page coordinate = origin + (geographic coordinate - center) * fac
 using the corresponding projection array entries. Latitude has a negative factor.
 SVG positions are rounded to 0.001 mm. Colours and stroke styles live in layout.js.
 
+
+### Layout configuration parameters
+
+Run `npm.cmd run generate_layout_configuration_parameters` with Segoe UI Bold installed to rebuild
+`layout_configuration_parameters.json`. The generator checks the title aspect ratio of every
+Boulder Forest seed from 1 through 9999. Use `groups[representativeSeed(seed)]` with
+`representativeSeed` from `layout_parameter_group.mjs`. For example, seeds 103 and 973
+share group 103. Each group contains the title width-to-height ratio (`aspect`) and 12 configurations.
+
+For title height H between 1000/aspect and 1250/aspect metres, evaluate each of W, D, A, B and R
+as `H < HLim ? a1*H+b1 : a2*H+b2`. A single line uses HLim = 99999999 and a2 = b2 = 0.
+From the inner frame corner, with both axes pointing inward, the vertices are
+(0,0), (W,0), (W,D−B), (W−A,D), (0,D). Buffer by R metres.
+The evaluator and final boulder clearing use the same fitted area. For other titles, seeds
+outside 1–9999 or different font proportions, both use the original geometry.
+Frame containment still uses the actual component bounds.

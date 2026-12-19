@@ -3,11 +3,13 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "node --test layout.test.js get_course_map.test.mjs evaluate_layout_configurations.test.mjs",
+    "test": "node --test layout.test.js get_course_map.test.mjs evaluate_layout_configurations.test.mjs analyse_layout_geometry.test.mjs",
+    "analyse_layout_geometry": "node analyse_layout_geometry.mjs",
     "example": "node cli.js examples/map.geojson examples/course.geojson output/lakeside",
     "test_get_course_map": "node design_layout_configurations.mjs --final",
     "test_evaluate_layout_configurations": "node design_layout_configurations.mjs --evaluate",
-    "design_layout_configurations": "node design_layout_configurations.mjs"
+    "design_layout_configurations": "node design_layout_configurations.mjs",
+    "generate_layout_configuration_parameters": "node generate_layout_configuration_parameters.mjs"
   },
   "dependencies": {
     "@fontsource/arimo": "^5.3.1",

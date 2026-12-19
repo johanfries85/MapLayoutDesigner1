@@ -134,7 +134,7 @@ test('four exported files use the same transform and map ID', t => {
     assert.equal(metaData.course_margin_m,400)
     const withMargin = margin => get_course_map(...files,undefined,'',undefined,margin)
     assert.equal(withMargin(0).metaData.course_margin_m,0)
-    assert.throws(()=>withMargin(-1),/Invalid courseMargin/)
+    assert.throws(()=>withMargin(-1),/Invalid courseLayoutMargin/)
     assert.throws(()=>withMargin(5000),/No feasible layout configuration.*5000 m/)
     const titleBox = metaData.layout_boxes_mm.title
     assert.equal(titleBox.height,winner.goodnessNumber/10)
@@ -300,7 +300,7 @@ test('four exported files use the same transform and map ID', t => {
   assert.deepEqual(automatic.metaData.logo_mm,automatic.metaData.layout_boxes_mm.logo)
   assert.ok(automatic.metaData.layout_configuration.feasible)
   assert.ok(!automatic.metaData.layers.includes('segment-guides'))
-  assert.deepEqual(layoutDefaults,{marginMetres:42,courseMargin:400})
+  assert.deepEqual(layoutDefaults,{marginMetres:42,courseLayoutMargin:400})
   assert.throws(()=>get_course_map(...files,{preview:true}),/logo path/)
   assert.throws(()=>get_course_map(...files,logoPath,{preview:true}),/courseName/)
   assert.throws(()=>get_course_map(...files,logoPath,name,{marginMetres:100}),/mapLayoutColor/)
