@@ -1,6 +1,17 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { evaluate_layout_configurations as evaluate } from './evaluate_layout_configurations.mjs'
+import { evaluate_layout_configurations as evaluate, select_layout_configuration as select } from './evaluate_layout_configurations.mjs'
+
+test('selection prioritizes height, then clearance, then evaluation order',()=>{
+  const tall = {configuration:'TL-I',feasible:true,goodnessNumber:120,minimumDistance:400}
+  const short = {...tall,configuration:'BR-V',goodnessNumber:119,minimumDistance:800}
+  const clear = {...tall,configuration:'BL-H',minimumDistance:500}
+  const blocked = {...tall,feasible:false,goodnessNumber:null}
+  assert.equal(select([short,tall]),tall)
+  assert.equal(select([tall,clear,short]),clear)
+  assert.equal(select([clear,{...clear,configuration:'TR-H'}]),clear)
+  assert.equal(select([blocked]),null)
+})
 import { measureTitleText } from './title_outline.mjs'
 
 const title = 'Boulder Forest 1'

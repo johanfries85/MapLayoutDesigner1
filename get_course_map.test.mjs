@@ -3,8 +3,9 @@ import assert from 'node:assert/strict'
 import { mkdtempSync, writeFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { get_course_map } from './get_course_map.mjs'
+import { get_course_map, previewCourseMap, layoutDefaults } from './get_course_map.mjs'
 import { placeDetails } from './logo_layout.mjs'
+import { evaluate_layout_configurations } from './evaluate_layout_configurations.mjs'
 
 test('stacked text aligns with the L inside the logo', () => {
   const {logo,info,credit} = placeDetails(3,65,3,
@@ -67,7 +68,7 @@ test('course geometry and line clearances at 1:10000', t => {
   writeFileSync(files[1],JSON.stringify({map_id:'a'}))
   writeFileSync(files[3],JSON.stringify({map_id:'a',course_seed:1,isPortraitOrientation:false}))
   writeFileSync(files[2],'x,y\n0,0\n0,200\n200,200\n200,0\n')
-  const course = get_course_map(...files,{mapLayoutColor:'#335577'}).svg.split('<g id="course"')[1]
+  const course = get_course_map(...files,undefined,'','#335577').svg.split('<g id="course"')[1]
   assert.match(course,/^ fill="none" stroke="#A626FF"/)
   assert.equal(course.match(/fill="#A626FF"/g)?.length,2)
   assert.match(course,/stroke-width="0\.52"/)
@@ -102,26 +103,36 @@ test('four exported files use the same transform and map ID', t => {
     writeFileSync(files[0],csv+`-2500,0\n${edge},0\n${edge+1},0\n0,${height*5-41}\n`)
     writeFileSync(files[3],JSON.stringify({map_id:'a',course_seed:2,isPortraitOrientation}))
     const {svg,metaData} = get_course_map(...files)
+    const candidates = evaluate_layout_configurations([[0,0],[100,50]],400,'Boulder Forest 127',!isPortraitOrientation)
+    const [winner] = candidates.filter(r=>r.feasible).sort((a,b)=>
+      b.goodnessNumber-a.goodnessNumber || b.minimumDistance-a.minimumDistance)
+    assert.deepEqual(metaData.layout_configuration,winner)
+    const titleBox = metaData.layout_boxes_mm.title
+    assert.equal(titleBox.height,winner.goodnessNumber/10)
+    assert.ok(svg.split('id="map-title"')[1].includes(`translate(${titleBox.x} ${titleBox.y+titleBox.height})`))
+    assert.doesNotMatch(svg,/NaN|undefined|id="map-information"/)
     assert.equal(metaData.scale_denominator,10000)
     assert.deepEqual(metaData.page_mm,{width,height})
     assert.deepEqual(metaData.center_m,[0,0])
     assert.deepEqual(metaData.course_points_mm,[[width/2,height/2],[x,y]])
-    assert.ok(svg.includes(`viewBox="${width/2-255} ${height/2-255} 510 510"`))
+    assert.ok(svg.includes(`viewBox="0 0 ${width} ${height}"`))
+    assert.doesNotMatch(svg,/id="a3"/)
     const outside = `cx="${width/2-250}" cy="${height/2}"`
     assert.ok(!svg.includes(outside))
-    const preview = get_course_map(...files,{preview:true}).svg
+    const preview = previewCourseMap(...files).svg
+    assert.ok(preview.includes(`viewBox="${width/2-255} ${height/2-255} 510 510"`))
     const frame = `<rect id="frame" x="2.95" y="2.95" width="${width-5.9}" height="${height-5.9}" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round"/>`
     assert.ok(svg.includes('color="#dd5400"'))
     assert.ok(svg.includes(frame))
     assert.ok(preview.includes(frame))
     assert.ok(preview.includes(outside))
     assert.ok(svg.includes(`cx="${width-4.2}" cy="${height/2}"`))
-    const wider = get_course_map(...files,{preview:true,marginMetres:100})
+    const wider = previewCourseMap(...files,undefined,'',100)
     assert.equal(wider.metaData.frame_mm.innerInset,10)
     assert.ok(wider.svg.includes('<rect id="a3-inset" x="10" y="10"'))
     assert.ok(wider.svg.includes('<rect id="frame" x="8.75" y="8.75"'))
     assert.ok(wider.svg.split('id="excluded-boulders"')[1].includes(`cx="${width-4.2}" cy="${height/2}"`))
-    assert.throws(()=>get_course_map(...files,{marginMetres:24}),/margin/)
+    assert.throws(()=>previewCourseMap(...files,undefined,'',24),/margin/)
     const red = preview.split('id="excluded-boulders"')[1].split('</g>')[0]
     for (const margin of [`cx="${width-4.1}" cy="${height/2}"`,`cx="${width/2}" cy="4.1"`]) {
       assert.ok(!svg.includes(margin))
@@ -133,7 +144,7 @@ test('four exported files use the same transform and map ID', t => {
     assert.doesNotMatch(svg, /a3-inset/)
     assert.doesNotMatch(preview, /id="map-information-label"/)
     assert.doesNotMatch(preview, /id="vertical-guides"/)
-    assert.ok(svg.includes(`<rect id="a3" width="${width}" height="${height}" fill="none"`))
+    assert.ok(preview.includes(`<rect id="a3" width="${width}" height="${height}" fill="none"`))
     assert.ok(svg.includes(`cx="${x}" cy="${y}"`))
     assert.ok(svg.includes(`translate(${x} ${y})`))
     assert.doesNotMatch(svg,/id="map-information"/)
@@ -161,13 +172,13 @@ test('four exported files use the same transform and map ID', t => {
   }
   function renderInfo(selectedMapInformationRectangle) {
     writeFileSync(files[3],JSON.stringify({map_id:'a',course_seed:2,isPortraitOrientation:false,selectedMapInformationRectangle}))
-    return get_course_map(...files).svg
+    return previewCourseMap(...files).svg
   }
   assert.match(renderInfo(rect), /id="map-information" d="M0 0 H210 V148.5 H0 Z" fill="none"/)
-  assert.doesNotMatch(renderInfo(rect), /cx="210" cy="148.5"/)
-  assert.doesNotMatch(renderInfo(rect), /-label"/)
+  assert.doesNotMatch(renderInfo(rect).split('id="excluded-boulders"')[0], /cx="210" cy="148.5"/)
+  assert.doesNotMatch(get_course_map(...files).svg, /-label"/)
   assert.doesNotMatch(renderInfo(rect), /vertical-guides/)
-  const pair = get_course_map(...files,{preview:true}).svg
+  const pair = previewCourseMap(...files).svg
   const bottomLeftSvg = renderInfo({left:-2100,right:-700,bottom:-1485,top:800})
   const [tx,ty,scale] = bottomLeftSvg.match(/id="map-title"[^>]*translate\((\S+) ([^)]+)\) scale\(([^)]+)/).slice(1).map(Number)
   const [rx,ry] = bottomLeftSvg.match(/id="ruler" transform="translate\((\S+) ([^)]+)/).slice(1).map(Number)
@@ -203,7 +214,7 @@ test('four exported files use the same transform and map ID', t => {
   }}))
   const credited = get_course_map(files[0],creditMap,files[2],files[3])
   renderInfo({left:-2100,right:290,top:-580,bottom:-1485})
-  const strip = get_course_map(files[0],creditMap,files[2],files[3])
+  const strip = previewCourseMap(files[0],creditMap,files[2],files[3])
   const {credits_mm:stripCredits,game_info_mm:stripInfo} = strip.metaData
   const stripY = Number(strip.svg.match(/id="map-title"[^>]*translate\(\S+ ([^)]+)/)[1])
   assert.equal(stripCredits.x,stripInfo.x)
@@ -219,7 +230,7 @@ test('four exported files use the same transform and map ID', t => {
   const creditCourse = join(dir,'course-credit.json')
   writeFileSync(creditCourse,JSON.stringify({map_id:'a',course_seed:2,
     selectedMapInformationRectangle:rect,generation:{generator:'CourseSetter1',git_commit_hash:'7b88c6d4b6f315a730c56758bfff3b2ebc3a6ba1'}}))
-  const both = get_course_map(files[0],creditMap,files[2],creditCourse,{mapLayoutColor:'#335577'})
+  const both = get_course_map(files[0],creditMap,files[2],creditCourse,undefined,'','#335577')
   assert.ok(both.metaData.layers.includes('course-credit'))
   assert.equal(Number(both.svg.match(/id="credits" font-size="([^"]+)"/)[1]),6*25.4/72)
   assert.equal(both.metaData.credits_mm.scale,1)
@@ -232,10 +243,10 @@ test('four exported files use the same transform and map ID', t => {
   const logoPath = join(dir,'logo.png')
   const png = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII='
   writeFileSync(logoPath,Buffer.from(png,'base64'))
-  const branded = get_course_map(...files,logoPath,{preview:true})
+  const branded = previewCourseMap(...files,logoPath)
   assert.equal(branded.metaData.course_name,'')
   const name = 'Course of the day 2026-12-16'
-  const named = get_course_map(...files,logoPath,name,{preview:true})
+  const named = previewCourseMap(...files,logoPath,name)
   assert.equal(named.metaData.course_name,name)
   assert.equal(named.metaData.course_length_m,Math.hypot(100,50))
   assert.match(named.svg,/id="course-info" fill="#A626FF"/)
@@ -254,22 +265,16 @@ test('four exported files use the same transform and map ID', t => {
   assert.ok(branded.svg.includes('information, visit www.lostandfound.???.'))
   assert.doesNotMatch(branded.svg.split('id="game-info"')[1].split('</g>')[0],/font-weight="bold"/)
   const logo = branded.metaData.logo_mm
-  for (const logoPosition of ['above','beside','row']) {
-    const {metaData:m} = get_course_map(...files,logoPath,{logoPosition})
-    const b = m.game_info_mm, l = m.logo_mm
-    assert.equal(m.information_layout,logoPosition)
-    if (logoPosition==='above') {
-      assert.equal(l.x,b.x)
-      assert.ok(l.y+l.height<b.y)
-    } else {
-      assert.equal(l.y,b.y)
-      assert.ok(l.x>=b.x+b.width)
-    }
-    if (m.credits_mm && logoPosition!=='row') {
-      assert.equal(m.credits_mm.x,b.x)
-      assert.ok(m.credits_mm.y>b.y+b.height)
-    }
-  }
+  const automatic = get_course_map(...files,logoPath,name,'#335577')
+  assert.equal(automatic.metaData.course_name,name)
+  assert.equal(automatic.metaData.map_layout_color,'#335577')
+  assert.deepEqual(automatic.metaData.logo_mm,automatic.metaData.layout_boxes_mm.logo)
+  assert.ok(automatic.metaData.layout_configuration.feasible)
+  assert.ok(!automatic.metaData.layers.includes('segment-guides'))
+  assert.deepEqual(layoutDefaults,{marginMetres:42,courseMargin:400})
+  assert.throws(()=>get_course_map(...files,{preview:true}),/logo path/)
+  assert.throws(()=>get_course_map(...files,logoPath,{preview:true}),/courseName/)
+  assert.throws(()=>get_course_map(...files,logoPath,name,{marginMetres:100}),/mapLayoutColor/)
   assert.ok(branded.metaData.layers.includes('logo'))
   assert.ok(branded.svg.includes('href="data:image/png;base64,'+png+'"'))
   assert.match(branded.svg,/id="segment-guides"/)
@@ -278,7 +283,7 @@ test('four exported files use the same transform and map ID', t => {
   assert.ok(logo.x >= 4.2 && logo.x+logo.width <= 210)
   assert.ok(logo.y >= 4.2 && logo.y+logo.height <= 148.5)
   assert.throws(()=>get_course_map(...files,files[0]),/PNG logo/)
-  assert.doesNotMatch(renderInfo(rect), /segment-guides/)
+  assert.doesNotMatch(get_course_map(...files).svg, /segment-guides/)
   assert.ok(pair.includes('id="segment-guides" clip-path="url(#layout-clip)"'))
   const dividers = [...pair.matchAll(/id="G[89]" transform="translate\(([\d.]+) 0\)"/g)]
   assert.equal(dividers.length,2)
@@ -288,18 +293,18 @@ test('four exported files use the same transform and map ID', t => {
   assert.equal(g9,197)
   for (const [width,outer] of [[999,0],[1000,0],[1001,0.5],[1200,100],[1259,129.5],[1260,130],[1261,130]]) {
     renderInfo({...rect,right:rect.left+42+width})
-    const preview = get_course_map(...files,{preview:true}).svg
+    const preview = previewCourseMap(...files).svg
     assert.ok(preview.includes(`data-default-width="${outer}"`),`Layout width ${width} m`)
     const [,ink,x,scale] = preview.match(/data-ink-width="([^"]+)" transform="translate\((\S+) [^)]+\) scale\(([^)]+)\)/)
     assert.ok(Math.abs(Number(x)-(4.2+outer/10))<1e-6)
     assert.ok(Math.abs(ink*scale-(width-2*outer)/10)<1e-6)
   }
   renderInfo(rect)
-  assert.deepEqual(get_course_map(...files).metaData.layout_area_m,
+  assert.deepEqual(previewCourseMap(...files).metaData.layout_area_m,
     {left:-2058,right:0,top:1443,bottom:0})
   const corner = {x:150,y:-100,radius:200}
   renderInfo({left:150,right:2100,top:-100,bottom:-1485,roundedCorner:corner})
-  const adjusted = get_course_map(...files,{preview:true,marginMetres:100})
+  const adjusted = previewCourseMap(...files,undefined,'',100)
   assert.deepEqual(adjusted.metaData.layout_area_m,
     {left:150,right:2000,top:-100,bottom:-1385,roundedCorner:corner})
   assert.ok(adjusted.svg.includes('<clipPath id="layout-clip"><path d="M410 158.5'))
@@ -320,10 +325,9 @@ test('four exported files use the same transform and map ID', t => {
     checkArrow(svg,false,top===-100)
   }
   renderInfo({left:-2100,right:2100,top:1485,bottom:800})
-  checkArrow(get_course_map(...files).svg,true)
-  checkArrow(get_course_map(...files,{preview:true}).svg,true)
-  assert.ok(get_course_map(...files).svg.includes('data-align-right="false"'))
-  assert.deepEqual(get_course_map(...files).metaData.layout_area_m,
+  checkArrow(previewCourseMap(...files).svg,true)
+  assert.ok(previewCourseMap(...files).svg.includes('data-align-right="false"'))
+  assert.deepEqual(previewCourseMap(...files).metaData.layout_area_m,
     {left:-2058,right:2058,top:1443,bottom:800})
   renderInfo(rect)
   assert.doesNotMatch(pair,/id="G[4567]"|horizontal-guides/)
@@ -352,23 +356,23 @@ test('four exported files use the same transform and map ID', t => {
     assert.ok(ruler.includes('<text x="100" y="0">1 km</text>'))
   }
   assert.doesNotMatch(renderInfo(rect), /horizontal-guides/)
-  const custom = get_course_map(...files,{mapLayoutColor:'#335577'})
+  const custom = get_course_map(...files,undefined,'','#335577')
   assert.equal(custom.metaData.map_layout_color,'#335577')
-  assert.equal(custom.svg,renderInfo(rect).replaceAll('#dd5400','#335577'))
-  assert.throws(()=>get_course_map(...files,{mapLayoutColor:'invalid'}),/mapLayoutColor/)
+  assert.equal(custom.svg,get_course_map(...files).svg.replaceAll('#dd5400','#335577'))
+  assert.throws(()=>get_course_map(...files,undefined,'','invalid'),/mapLayoutColor/)
   renderInfo({...rect,right:-1058})
-  assert.match(get_course_map(...files,{preview:true}).svg,/id="ruler"/)
-  checkArrow(get_course_map(...files).svg,true)
+  assert.match(previewCourseMap(...files).svg,/id="ruler"/)
+  checkArrow(previewCourseMap(...files).svg,true)
   renderInfo({...rect,right:-1059})
-  const small = get_course_map(...files,{preview:true}).svg
+  const small = previewCourseMap(...files).svg
   assert.match(small,/id="segment-guides"/)
   assert.doesNotMatch(small,/id="horizontal-guides"/)
   assert.doesNotMatch(small,/id="ruler"/)
   assert.doesNotMatch(small,/id="north-arrow"/)
   renderInfo(rect)
-  assert.match(get_course_map(...files,{preview:true}).svg,
+  assert.match(previewCourseMap(...files).svg,
     /id="map-information-label" x="105" y="148.5"[^>]*>G2<\/text>/)
-  assert.match(get_course_map(...files,{preview:true}).svg,
+  assert.match(previewCourseMap(...files).svg,
     /id="excluded-boulders" fill="#e02020"><circle cx="210" cy="148.5"/)
   assert.match(renderInfo({...rect,roundedCorner:{x:0,y:0,radius:200}}), /cx="210" cy="148.5"/)
   for (const [x,y,arc] of [

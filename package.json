@@ -5,8 +5,9 @@
   "scripts": {
     "test": "node --test layout.test.js get_course_map.test.mjs evaluate_layout_configurations.test.mjs",
     "example": "node cli.js examples/map.geojson examples/course.geojson output/lakeside",
-    "test_evaluate_layout_configurations": "node test_get_course_map.mjs --evaluate",
-    "test_get_course_map": "node test_get_course_map.mjs"
+    "test_get_course_map": "node design_layout_configurations.mjs --final",
+    "test_evaluate_layout_configurations": "node design_layout_configurations.mjs --evaluate",
+    "design_layout_configurations": "node design_layout_configurations.mjs"
   },
   "dependencies": {
     "@fontsource/arimo": "^5.3.1",

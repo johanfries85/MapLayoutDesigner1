@@ -4,15 +4,16 @@ import { execFileSync } from 'node:child_process'
 import { join } from 'node:path'
 import { exportMap } from '../../map_generators/BoulderForestGenerator1/map_generation/exportMap.js'
 import { exportCourse } from '../../course_setters/CourseSetter1/exportCourse.mjs'
-import { get_course_map } from './get_course_map.mjs'
+import { get_course_map, previewCourseMap, layoutDefaults } from './get_course_map.mjs'
 import { titleOutline } from './title_outline.mjs'
 import { evaluate_layout_configurations } from './evaluate_layout_configurations.mjs'
 
 // TODO: Set regenerateMap back to true after layout development.
 const evaluating = process.argv[2] === '--evaluate'
-const regenerateMap = evaluating
+const finalMap = process.argv[2] === '--final'
+const regenerateMap = evaluating || finalMap
 const tmp = join(import.meta.dirname, 'tmp_dir')
-const dir = evaluating ? join(tmp,'evaluation') : tmp
+const dir = finalMap ? join(tmp,'final') : evaluating ? join(tmp,'evaluation') : tmp
 const logoPath = join(tmp,'lostandfound_logo.png')
 // Capture the revisions of the two imported exporters at startup. Scope Git's
 // ownership exception to this read and this exact directory on shared desktops.
@@ -40,7 +41,7 @@ function validSeed(value) {
 
 function savedMap() {
   if (!existsSync(paths[0]) || !existsSync(paths[1]))
-    throw Error('Missing saved boulders in tmp_dir. Set regenerateMap to true in test_get_course_map.mjs and restart.')
+    throw Error('Missing saved boulders in tmp_dir. Set regenerateMap to true in design_layout_configurations.mjs and restart.')
   const map = JSON.parse(readFileSync(paths[1],'utf8'))
   return {id:map.map_id,seed:map.generation.seed}
 }
@@ -67,7 +68,7 @@ function generateMap(seed) {
   return savedMap().id
 }
 
-function generateCourse(seed, mapId, marginMetres=42, reuseCourse=false) {
+function generateCourse(seed, mapId, marginMetres=layoutDefaults.marginMetres, reuseCourse=false) {
   if (!mapId || savedMap().id !== mapId) throw Error('The saved map changed. Refresh the preview.')
   if (reuseCourse) {
     const course = JSON.parse(readFileSync(paths[3],'utf8'))
@@ -82,24 +83,26 @@ function generateCourse(seed, mapId, marginMetres=42, reuseCourse=false) {
     }
   }
   const courseName = 'Course of the day ' + new Date().toLocaleDateString('sv-SE')
-  return get_course_map(...paths, existsSync(logoPath) ? logoPath : undefined, courseName, {preview:true,marginMetres}).svg
+  const inputs = [...paths,existsSync(logoPath) ? logoPath : undefined,courseName]
+  return finalMap ? get_course_map(...inputs).svg : previewCourseMap(...inputs,marginMetres).svg
 }
 
-if (!evaluating && process.argv.length > 2) {
+if (!evaluating && !finalMap && process.argv.length > 2) {
   const courseSeed = validSeed(process.argv[3])
   const mapId = regenerateMap ? generateMap(validSeed(process.argv[2])) : savedMap().id
   if (!regenerateMap) console.log('Reusing saved map',mapId,'and ignoring the map seed.')
   generateCourse(courseSeed, mapId)
   console.log('Generated course map in memory.')
 } else {
-  const port = evaluating ? 4176 : 4175
+  const port = finalMap ? 4177 : evaluating ? 4176 : 4175
   const origin = 'http://127.0.0.1:'+port
   createServer((req,res) => {
     const url = new URL(req.url,origin)
     res.setHeader('Cache-Control','no-store')
     if (req.method === 'GET' && url.pathname === '/') {
       res.setHeader('Content-Type','text/html')
-      const html = readFileSync(new URL('./test_get_course_map.html',import.meta.url),'utf8')
+      if (finalMap) return res.end(readFileSync(new URL('./test_get_course_map.html',import.meta.url)))
+      const html = readFileSync(new URL('./design_layout_configurations.html',import.meta.url),'utf8')
       return res.end(evaluating ? html.replace('<html>', '<html data-evaluate>') : html)
     }
     try {
@@ -118,15 +121,15 @@ if (!evaluating && process.argv.length > 2) {
       const seed = validSeed(url.searchParams.get('seed'))
       if (url.pathname === '/generate-map') {
         generateMap(seed)
-        return res.writeHead(200,{'Content-Type':'application/json'}).end(JSON.stringify(previewMap()))
+        return res.writeHead(200,{'Content-Type':'application/json'}).end(JSON.stringify(finalMap ? savedMap() : previewMap()))
       }
-      const margin = Number(url.searchParams.get('margin') ?? 42)
+      const margin = Number(url.searchParams.get('margin') ?? layoutDefaults.marginMetres)
       const svg = generateCourse(seed,url.searchParams.get('mapId'),margin,url.pathname === '/generate-layout')
       if (evaluating) {
         const course = JSON.parse(readFileSync(paths[3],'utf8'))
         const points = readFileSync(paths[2],'utf8').trim().split(/\r?\n/).slice(1)
           .map(row=>row.split(',').map(Number))
-        const courseMargin = Number(url.searchParams.get('courseMargin') ?? 400)
+        const courseMargin = Number(url.searchParams.get('courseMargin') ?? layoutDefaults.courseMargin)
         const title = titleOutline(savedMap().seed).title
         const results = evaluate_layout_configurations(points,courseMargin,title,!course.isPortraitOrientation,margin)
         return res.writeHead(200,{'Content-Type':'application/json'}).end(JSON.stringify({svg,results}))

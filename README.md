@@ -1,5 +1,12 @@
 # Map Layout Designer
 
+## Test the final course map
+
+Run `npm.cmd run test_get_course_map` and open http://127.0.0.1:4177.
+The page displays the A3 SVG returned by `get_course_map()`. Change either
+seed with the arrows or enter a number and press Enter. Changing just the
+course reuses the map. The input files are kept in `tmp_dir/final`.
+
 ## Evaluate layout configurations
 
 With the dependencies and sibling repositories described below, run
@@ -17,19 +24,19 @@ No fit means no permitted height fits the frame.
 The evaluation uses reference rectangles for supporting text and the logo,
 so actual artwork may differ slightly from the evaluated bounds.
 
-## Manual layout preview
+## Design layout configurations
 
 **Development reminder** — Map generation is temporarily disabled. The preview
 and command line reuse the saved boulders in tmp_dir. Set `regenerateMap` to
-`true` in test_get_course_map.mjs and restart after layout development or
+`true` in design_layout_configurations.mjs and restart after layout development or
 when starting without saved boulders. The map controls below then become active.
 
-With Node.js 22 or newer, run npm ci once, then npm run test_get_course_map and open
+With Node.js 22 or newer, run npm ci once, then npm run design_layout_configurations and open
 http://127.0.0.1:4175. The preview generates automatically on page load and
 refresh. Generate map creates new boulders and applies the current course seed.
 Generate course reuses the loaded boulders, even if the map seed field has
 been edited. Previous and Next step the corresponding seed and generate immediately.
-Stop the server with Ctrl+C. For a single run use node test_get_course_map.mjs 1 2.
+Stop the server with Ctrl+C. For a single run use node design_layout_configurations.mjs 1 2.
 Run npm test for independent unit tests.
 
 The interactive script imports exportMap and exportCourse from these locations
@@ -50,35 +57,33 @@ const { svg, metaData } = get_course_map(
   'tmp_dir/boulders.csv', 'tmp_dir/boulders_metadata.json',
   'tmp_dir/course_points.csv', 'tmp_dir/course_points_metadata.json',
   resolve('tmp_dir/lostandfound_logo.png'),
-  'Course of the day ' + new Date().toLocaleDateString('sv-SE')
+  'Course of the day ' + new Date().toLocaleDateString('sv-SE'),
+  '#dd5400'
 )
 ~~~
 
 The optional fifth argument is the path to a PNG logo. The sixth argument,
 `courseName`, is stored in `metaData.course_name` and defaults to an empty string.
 The preview uses the local date in YYYY-MM-DD format. The course name and
-length appear together in course purple at 13 pt below the other layout objects. The length sums
+length appear together in course purple at 13 pt. The length sums
 straight legs between successive final course points in metres. The label
 rounds to the nearest metre and `metaData.course_length_m` retains full precision.
-Pass layout options
-last, after the name or directly after the paths if omitting the name. The preview
+The optional seventh argument is the map layout color. The preview
 automatically uses `tmp_dir/lostandfound_logo.png` when present.
 The SVG embeds the PNG at its original aspect ratio, 50 mm wide.
-Use **Game information** to compare a horizontal row, a left-aligned vertical
-stack and a logo beside the explanation with credits below the explanation.
-The corresponding `logoPosition` values are `row`, `above` and `beside`.
-The vertical stack aligns both text blocks with the L in the supplied logo.
-Aspect ratios use the full layout width and height before guide offsets,
-padding and rounded corner adjustments. A width at least twice the height
-qualifies as wide. Individual objects still use the available interior space.
-The default `auto` mode favors a centered row below the ruler on wide, shallow
-strips and a vertical stack in taller areas. On full-width top strips with
-enough space, credits sit near the top frame to the right of the arrow.
-The information and logo appear below the ruler, starting on the left.
-It records the selected
-arrangement in `metaData.information_layout`. In multi-column arrangements
-the logo faces the map center. The preview warns when space is tight.
-`metaData.logo_mm` gives the logo position and size in page millimetres.
+
+For maps with a generation seed, `get_course_map()` evaluates all 12 configurations
+using a 400 m course margin and a 42 m frame margin. It selects the largest
+feasible title height, then the greatest minimum clearance for equal heights.
+Exact ties retain evaluation order. The evaluation preview independently
+selects by clearance first. If no configuration is feasible, the public
+renderer throws an error. Seedless inputs retain the legacy rendering path.
+
+`metaData.layout_configuration` records the selected configuration, goodness
+number and minimum distance. `metaData.layout_boxes_mm` contains its reference
+rectangles in page millimetres. Boulders inside those rectangles are excluded.
+The evaluator assumes the standard logo and text sizes. Unusually long
+course names or credits can extend outside their reference rectangles.
 
 The explanation and all three credits are unboxed.
 All three credits use dark gray (`#666666`). Each line
@@ -115,14 +120,15 @@ keeps the ink at least 30 m from its control centre. If no move shorter than
 50 m qualifies, it keeps the initial position. The A3 and map information
 outlines can be toggled independently.
 The frame, ruler, title and north arrow share the Map layout color, orange (`#dd5400`) by default.
-Pass `{mapLayoutColor: '#335577'}` as the fifth argument to `get_course_map` to
+Pass `'#335577'` as the seventh argument to `get_course_map` to
 choose a different color for one map. White ruler segments stay white.
 The preview dropdown also offers the seven MATLAB gem colors (R2025a onward).
 The frame extends 25 m outward from G3 with rounded outer corners.
 Hiding G3 leaves the frame visible. Print at actual size.
 
 The G1–G3 margin slider adjusts all four sides from 25 to 250 m in 1 m steps
-using the saved map and course. The renderer option is `marginMetres`.
+using the saved map and course. The public renderer uses a fixed 42 m frame margin.
+The separate Setup 2 evaluation preview starts with a 400 m course margin.
 G2 shows the original reserved area and still controls boulder exclusion.
 The layout area replaces each G2 edge shared with G1 by the corresponding
 G3 edge. Its bounds in metres are recorded in layout_area_m.
