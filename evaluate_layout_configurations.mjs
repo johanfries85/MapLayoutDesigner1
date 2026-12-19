@@ -1,5 +1,7 @@
 import { measureTitleText } from './title_outline.mjs'
 
+export const defaultCourseMargin = 400 // ground metres
+
 // Ground metres. Each corner has its own coordinates increasing toward the
 // opposite corner. These fixed print envelopes model the default preview,
 // including three revision lines and a two-line "Course of the day" block.
@@ -169,7 +171,7 @@ function maximize(points,margin,corner,mode,aspect,w,d) {
  * For infeasible results report the best attainable clearance instead,
  * or null when no permitted title height fits the frame.
  */
-export function evaluate_layout_configurations(pointSequence,courseMargin,title,isLandscape,frameMargin=42) {
+export function evaluate_layout_configurations(pointSequence,courseMargin=defaultCourseMargin,title,isLandscape,frameMargin=42) {
   if (!Array.isArray(pointSequence) || !pointSequence.length ||
       pointSequence.some(p=>!Array.isArray(p) || p.length!==2 || !p.every(Number.isFinite)))
     throw new TypeError('Expected a nonempty sequence of finite [x,y] pairs')

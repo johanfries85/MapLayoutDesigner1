@@ -13,7 +13,12 @@ button{background:#edf5f2;color:#185648;cursor:pointer;min-width:36px}
 button[type=submit]{background:#185648;color:white;padding-inline:16px}
 button:disabled{opacity:.5;cursor:default}
 output{display:block;text-align:center;margin:10px;font-size:14px}
-img{display:block;margin:auto;max-width:98vw;max-height:calc(100vh - 122px);box-shadow:0 6px 24px #1232}
+nav{display:flex;align-items:center;justify-content:center;gap:6px;flex-wrap:wrap;margin:6px}
+#level{min-width:5ch;text-align:center}
+#viewport{width:fit-content;margin:auto;overflow:hidden;box-shadow:0 6px 24px #1232}
+#viewport.zoomed{cursor:grab;touch-action:none}
+#viewport.zoomed:active{cursor:grabbing}
+img{display:block;max-width:98vw;max-height:calc(100vh - 130px);transform-origin:0 0;user-select:none;pointer-events:none}
 img[hidden]{display:none}
 </style>
 <form>
@@ -21,12 +26,64 @@ img[hidden]{display:none}
   <label>Course seed <input name="course" type="number" min="1" max="4294967295" required value="1"></label>
   <button type="submit">Generate</button>
 </form>
-<output role="status"></output>
-<img hidden alt="Final course map">
+<nav aria-label="Map zoom">
+  <output role="status"></output>
+  <button id="minus" aria-label="Zoom out">−</button>
+  <span id="level">100%</span>
+  <button id="plus" aria-label="Zoom in">+</button>
+  <button id="fit">Fit map</button>
+</nav>
+<div id="viewport"><img hidden alt="Final course map"></div>
 <script type="module">
 const form = document.querySelector('form')
 const status = document.querySelector('output')
 const image = document.querySelector('img')
+const viewport = document.querySelector('#viewport')
+const plus = document.querySelector('#plus')
+const minus = document.querySelector('#minus')
+const fit = document.querySelector('#fit')
+let zoom = 1, dx = 0, dy = 0, drag
+function renderView() {
+  const clamp = offset => Math.min(0,Math.max(1-zoom,offset))
+  dx = clamp(dx)
+  dy = clamp(dy)
+  image.style.transform = `translate(${dx*100}%,${dy*100}%) scale(${zoom})`
+  viewport.classList.toggle('zoomed',zoom > 1)
+  document.querySelector('#level').textContent = Math.round(zoom*100)+'%'
+  plus.disabled = image.hidden || zoom === 16
+  minus.disabled = fit.disabled = image.hidden || zoom === 1
+}
+function zoomAt(factor,x=0.5,y=0.5) {
+  const next = Math.max(1,Math.min(16,zoom*factor))
+  dx = x+(dx-x)*next/zoom
+  dy = y+(dy-y)*next/zoom
+  zoom = next
+  renderView()
+}
+plus.onclick = () => zoomAt(1.5)
+minus.onclick = () => zoomAt(1/1.5)
+fit.onclick = () => zoomAt(0)
+viewport.addEventListener('wheel',event=>{
+  if (!event.deltaY || event.ctrlKey || event.metaKey || (zoom===1 && event.deltaY>0)) return
+  event.preventDefault()
+  const rect = viewport.getBoundingClientRect()
+  const delta = event.deltaY*(event.deltaMode ? 30 : 1)
+  zoomAt(Math.exp(-delta*0.002),(event.clientX-rect.left)/rect.width,(event.clientY-rect.top)/rect.height)
+},{passive:false})
+viewport.onpointerdown = event=>{
+  if (zoom===1 || event.button!==0 || drag) return
+  viewport.setPointerCapture(event.pointerId)
+  drag = {id:event.pointerId,x:event.clientX,y:event.clientY}
+}
+viewport.onpointermove = event=>{
+  if (drag?.id!==event.pointerId) return
+  dx += (event.clientX-drag.x)/viewport.clientWidth
+  dy += (event.clientY-drag.y)/viewport.clientHeight
+  drag.x = event.clientX
+  drag.y = event.clientY
+  renderView()
+}
+viewport.onlostpointercapture = () => { drag = null }
 const {map,course} = form.elements
 let loadedMap
 for (const input of [map,course]) {
@@ -53,6 +110,8 @@ form.onsubmit = async event => {
   const mapSeed = map.valueAsNumber, courseSeed = course.valueAsNumber
   for (const control of form.elements) control.disabled = true
   image.hidden = true
+  drag = null
+  zoomAt(0)
   try {
     if (loadedMap?.seed !== mapSeed) {
       status.value = 'Generating map '+mapSeed+'…'
@@ -64,6 +123,7 @@ form.onsubmit = async event => {
     image.src = URL.createObjectURL(await response.blob())
     await image.decode()
     image.hidden = false
+    renderView()
     status.value = 'Map '+mapSeed+' · Course '+courseSeed
   } catch (error) {
     if (error.message.includes('saved map changed')) loadedMap = null

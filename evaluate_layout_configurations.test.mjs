@@ -15,6 +15,12 @@ test('selection prioritizes height, then clearance, then evaluation order',()=>{
 import { measureTitleText } from './title_outline.mjs'
 
 const title = 'Boulder Forest 1'
+test('omitting the course margin uses 400 m and preserves explicit overrides',()=>{
+  const points = [[-1600,1100]]
+  const defaults = evaluate(points,undefined,title,true)
+  assert.deepEqual(defaults,evaluate(points,400,title,true))
+  assert.notDeepEqual(defaults,evaluate(points,0,title,true))
+})
 const {x1,x2,inkHeight} = measureTitleText(title)
 const aspect = (x2-x1)/inkHeight
 const local = (x,y) => [x-2058,1443-y]

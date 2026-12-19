@@ -1,4 +1,4 @@
-import { evaluate_layout_configurations, configurationBoxes, select_layout_configuration } from './evaluate_layout_configurations.mjs'
+import { evaluate_layout_configurations, configurationBoxes, select_layout_configuration, defaultCourseMargin } from './evaluate_layout_configurations.mjs'
 import { execFileSync } from 'node:child_process'
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -300,7 +300,7 @@ function drawDetails(png,generation,course,layout,metrics,ruler,arrow) {
 }
 
 // Ground metres. The design tools may override these for experiments.
-export const layoutDefaults = Object.freeze({marginMetres:42,courseMargin:400})
+export const layoutDefaults = Object.freeze({marginMetres:42,courseMargin:defaultCourseMargin})
 const defaultColor = '#dd5400'
 
 export function get_course_map(mapPath, mapMetadataPath, coursePath, courseMetadataPath, logoPath, courseName = '', mapLayoutColor = defaultColor) {
@@ -503,7 +503,7 @@ function previewArtwork(course,map,width,height,metresPerMm,marginMetres,project
 
 function selectedArtwork(route,outline,width,height,inset,map,course,logoPath,courseName,courseLength) {
   const {courseMargin,marginMetres} = layoutDefaults
-  const results = evaluate_layout_configurations(route,courseMargin,outline.title,!course.isPortraitOrientation,marginMetres)
+  const results = evaluate_layout_configurations(route,undefined,outline.title,!course.isPortraitOrientation,marginMetres)
   const selection = select_layout_configuration(results)
   if (!selection) throw Error('No feasible layout configuration at the required course margin of '+courseMargin+' m')
   const boxes = configurationBoxes(selection,outline,width,height,inset)
