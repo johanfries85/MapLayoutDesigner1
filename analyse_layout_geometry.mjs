@@ -2,7 +2,8 @@ import { createServer } from 'node:http'
 import { readFileSync } from 'node:fs'
 import { pathToFileURL } from 'node:url'
 import { titleOutline } from './title_outline.mjs'
-import { boulderRemovalArea, polygonClearance } from './evaluate_layout_configurations.mjs'
+import { boulderRemovalArea } from './layout_geometry.mjs'
+import { polygonClearance } from './evaluate_layout_configurations.mjs'
 
 export function fitLine(xs,ys) {
   const mean = values => values.reduce((a,b)=>a+b,0)/values.length
@@ -31,7 +32,7 @@ function prefixCosts(xs,ys) {
   return cost
 }
 
-import { evaluateParameter } from './layout_configuration_parameters.mjs'
+import { evaluateParameter } from './evaluate_layout_configurations.mjs'
 export { evaluateParameter }
 
 export function fitParameter(xs,ys,piecewise=true) {

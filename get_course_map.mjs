@@ -1,6 +1,6 @@
-import { evaluate_layout_configurations, configurationBoxes, select_layout_configuration,
-  defaultCourseLayoutMargin, courseRemovalArea, polygonClearance } from './evaluate_layout_configurations.mjs'
-import { parametersForTitle } from './layout_configuration_parameters.mjs'
+import { configurationBoxes, select_layout_configuration } from './layout_geometry.mjs'
+import { evaluate_layout_configurations, defaultCourseLayoutMargin, fittedRemovalArea,
+  parametersForTitle, polygonClearance } from './evaluate_layout_configurations.mjs'
 import { execFileSync } from 'node:child_process'
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -361,9 +361,8 @@ function renderCourseMap(mapPath,mapMetadataPath,coursePath,courseMetadataPath,l
   const halfG3Width = width/2*metresPerMm-marginMetres
   const halfG3Height = height/2*metresPerMm-marginMetres
   const [corner,mode] = selection?.configuration.split('-') ?? []
-  const aspect = selection && (outline.x2-outline.x1)/outline.inkHeight
-  const removal = selection && courseRemovalArea(corner,mode,selection.goodnessNumber,
-    aspect,parametersForTitle(outline.title,aspect))
+  const removal = selection && fittedRemovalArea(
+    parametersForTitle(outline.title).configurations[selection.configuration],selection.goodnessNumber)
   for (const [x,y] of boulders) {
     extent = Math.max(extent, Math.abs(x)/metresPerMm, Math.abs(y)/metresPerMm)
     const insideG3 = Math.abs(x) <= halfG3Width && Math.abs(y) <= halfG3Height

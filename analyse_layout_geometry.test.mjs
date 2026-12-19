@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { analyseLayoutGeometry, fitLine, fitParameter, evaluateParameter, discrepancy } from './analyse_layout_geometry.mjs'
-import { boulderRemovalArea } from './evaluate_layout_configurations.mjs'
+import { boulderRemovalArea } from './layout_geometry.mjs'
 
 function close(a,b) {
   assert.ok(Math.abs(a-b)<1e-8,`${a} vs ${b}`)
@@ -73,7 +73,7 @@ test('all 12 curves and interpolated component rectangles match evaluator geomet
 })
 
 import parameters from './layout_configuration_parameters.json' with {type:'json'}
-import { representativeSeed } from './layout_parameter_group.mjs'
+import { representativeSeed } from './evaluate_layout_configurations.mjs'
 
 test('39 title groups cover seeds 1 through 9999',()=>{
   const keys = new Set()

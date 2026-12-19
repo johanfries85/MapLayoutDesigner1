@@ -2,7 +2,7 @@ import { writeFileSync, existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { analyseLayoutGeometry } from './analyse_layout_geometry.mjs'
 import { titleOutline } from './title_outline.mjs'
-import { representativeSeed } from './layout_parameter_group.mjs'
+import { representativeSeed } from './evaluate_layout_configurations.mjs'
 
 if (!existsSync(join(process.env.WINDIR || 'C:/Windows','Fonts','segoeuib.ttf'))) {
   throw Error('Generating the reference parameters requires Segoe UI Bold.')

@@ -18,7 +18,7 @@ comparison. Select a matrix cell to jump to the largest
 sampled discrepancy for that configuration. Linear fits use 501 equally
 spaced samples over the 1,000–1,250 m title width range. The reported maxima
 apply to these samples and are not bounds between samples. The fitted
-polygons are for analysis only. Course evaluation still uses the original geometry.
+polygons used for course evaluation come from the saved piecewise fits.
 
 ## Test the final course map
 
@@ -48,9 +48,9 @@ The removal area includes the polygon and a buffer around it of 0.57 H
 for Vertical, 0.39 H for Horizontal and 0.36 H for Intermediate. The course
 margin is measured from the outside of this buffer at each candidate height.
 
-The evaluation uses reference rectangles for supporting text and the logo,
+The saved fits use reference rectangles for supporting text and the logo,
 so actual artwork may differ slightly from the evaluated bounds. The design
-tool measures the rendered artwork. Both use the same diagonal calculation.
+tool measures the rendered artwork.
 The evaluator checks heights from largest to smallest at intervals of at
 most 0.02 m and refines the first feasible boundary by bisection. A narrower
 isolated feasible interval can fall between samples.
@@ -237,16 +237,23 @@ SVG positions are rounded to 0.001 mm. Colours and stroke styles live in layout.
 
 ### Layout configuration parameters
 
+The standalone Node.js evaluator needs only `evaluate_layout_configurations.mjs`
+and `layout_configuration_parameters.json` in the same directory.
+`evaluate_layout_configurations(pointSequence, courseLayoutMargin, title, isLandscape, frameMargin)`
+returns all 12 results. The caller chooses a winner. The title must be exactly
+`Boulder Forest ` followed by an integer from 1 through 9999 without leading zeros.
+An invalid prefix raises TypeError and an invalid number raises RangeError.
+The evaluator uses the stored title proportions regardless of installed fonts.
+
 Run `npm.cmd run generate_layout_configuration_parameters` with Segoe UI Bold installed to rebuild
 `layout_configuration_parameters.json`. The generator checks the title aspect ratio of every
 Boulder Forest seed from 1 through 9999. Use `groups[representativeSeed(seed)]` with
-`representativeSeed` from `layout_parameter_group.mjs`. For example, seeds 103 and 973
+`representativeSeed` from `evaluate_layout_configurations.mjs`. For example, seeds 103 and 973
 share group 103. Each group contains the title width-to-height ratio (`aspect`) and 12 configurations.
 
 For title height H between 1000/aspect and 1250/aspect metres, evaluate each of W, D, A, B and R
 as `H < HLim ? a1*H+b1 : a2*H+b2`. A single line uses HLim = 99999999 and a2 = b2 = 0.
 From the inner frame corner, with both axes pointing inward, the vertices are
 (0,0), (W,0), (W,D−B), (W−A,D), (0,D). Buffer by R metres.
-The evaluator and final boulder clearing use the same fitted area. For other titles, seeds
-outside 1–9999 or different font proportions, both use the original geometry.
-Frame containment still uses the actual component bounds.
+The evaluator and final boulder clearing use the same fitted area. Frame containment
+uses the supporting lines of W and D before buffering.

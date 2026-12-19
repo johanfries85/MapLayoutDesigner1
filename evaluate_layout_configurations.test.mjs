@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { evaluate_layout_configurations as evaluate, select_layout_configuration as select, cornerPolygon, polygonClearance } from './evaluate_layout_configurations.mjs'
+import { evaluate_layout_configurations as evaluate, parametersForTitle, fittedRemovalArea, polygonClearance } from './evaluate_layout_configurations.mjs'
+import { select_layout_configuration as select, cornerPolygon } from './layout_geometry.mjs'
 
 test('selection prioritizes height, then clearance, then evaluation order',()=>{
   const tall = {configuration:'TL-I',feasible:true,goodnessNumber:120,minimumDistance:400}
@@ -12,7 +13,6 @@ test('selection prioritizes height, then clearance, then evaluation order',()=>{
   assert.equal(select([clear,{...clear,configuration:'TR-H'}]),clear)
   assert.equal(select([blocked]),null)
 })
-import { measureTitleText } from './title_outline.mjs'
 
 const title = 'Boulder Forest 1'
 test('omitting the course margin uses 400 m and preserves explicit overrides',()=>{
@@ -21,8 +21,7 @@ test('omitting the course margin uses 400 m and preserves explicit overrides',()
   assert.deepEqual(defaults,evaluate(points,400,title,true))
   assert.notDeepEqual(defaults,evaluate(points,0,title,true))
 })
-const {x1,x2,inkHeight} = measureTitleText(title)
-const aspect = (x2-x1)/inkHeight
+const {aspect} = parametersForTitle(title)
 const local = (x,y) => [x-2058,1443-y]
 const vertical = (points,margin=0) => evaluate(points,margin,title,true).find(r=>r.configuration==='TL-V')
 const close = (actual,expected) => assert.ok(Math.abs(actual-expected)<1e-6,actual+' vs '+expected)
@@ -30,11 +29,11 @@ const close = (actual,expected) => assert.ok(Math.abs(actual-expected)<1e-6,actu
 test('all 12 preserve ties at full width for different titles and orientations',()=>{
   for (const name of [title,'Boulder Forest 1234']) for (const landscape of [true,false]) {
     const results = evaluate([[0,0],[1,1]],10,name,landscape)
-    const m = measureTitleText(name)
+    const m = parametersForTitle(name)
     assert.equal(new Set(results.map(r=>r.configuration)).size,12)
     for (const r of results) {
       assert.ok(r.feasible)
-      close(r.goodnessNumber*(m.x2-m.x1)/m.inkHeight,1250)
+      close(r.goodnessNumber*m.aspect,1250)
     }
   }
 })
@@ -107,12 +106,12 @@ test('invalid inputs are rejected',()=>{
   }
 })
 
-import { parametersForTitle, fittedRemovalArea } from './layout_configuration_parameters.mjs'
 import saved from './layout_configuration_parameters.json' with {type:'json'}
 
-test('the fitted area switches branches at HLim and requires matching title proportions',()=>{
+test('the fitted area switches branches at HLim',()=>{
   const group = saved.groups[103]
-  const fits = parametersForTitle('Boulder Forest 973',group.aspect)['BR-V']
+  const fits = parametersForTitle('Boulder Forest 973').configurations['BR-V']
+  assert.deepEqual(fits,group.configurations['BR-V'])
   for (const [i,key] of ['W','D','A','B','R'].entries()) {
     const {a1,b1,HLim,a2,b2} = fits[key]
     if (HLim===99999999) continue
@@ -122,14 +121,19 @@ test('the fitted area switches branches at HLim and requires matching title prop
       close([w,d,w-p[3][0],d-p[2][1],radius][i],h<HLim ? a1*h+b1 : a2*h+b2)
     }
   }
-  assert.equal(parametersForTitle('Boulder Forest 973',group.aspect+1),null)
-  assert.equal(parametersForTitle('Boulder Forest 10000',group.aspect),null)
-  assert.equal(parametersForTitle('Other title',group.aspect),null)
 })
 
-test('reported distances use saved geometry when the title matches',t=>{
-  const fits = parametersForTitle(title,aspect)
-  if (!fits) return t.skip('Reference font unavailable')
+test('only canonical Boulder Forest titles from 1 to 9999 are accepted',()=>{
+  const run = name=>evaluate([[0,0]],400,name,true)
+  assert.equal(run('Boulder Forest 9999').length,12)
+  for (const name of [null,1,'Other title','boulder Forest 1','Boulder Forest1'])
+    assert.throws(()=>run(name),TypeError)
+  for (const suffix of ['','0','01','-1','1.5','10000','1 ','1x',' 2','1\n'])
+    assert.throws(()=>run('Boulder Forest '+suffix),RangeError)
+})
+
+test('reported distances use saved geometry',()=>{
+  const {configurations:fits} = parametersForTitle(title)
   const point = [1800,1200]
   for (const result of evaluate([local(...point)],0,title,true)) {
     if (!result.configuration.startsWith('TL-')) continue
