@@ -1,3 +1,4 @@
+import { largestEmptyTriangle, boulderExclusionRangeFactors } from './logo_layout.mjs'
 import { measureTitleText } from './title_outline.mjs'
 
 export const defaultCourseMargin = 400 // ground metres
@@ -47,7 +48,7 @@ function components(corner, mode, h, width, named) {
     stack('logo',left ? inset-logoInset : blockEnd-500+logoInset,0,500,logoHeight)
     stack('info',left ? inset : blockEnd-infoWidth,logoHeight+5,infoWidth,140)
     stack('credits',inset,stackHeight-creditHeight,creditWidth,creditHeight)
-    if (mode === 'V') course((top ? 1.45 : 1.68)*h,blockY+stackHeight+(top ? 0.87 : 0.28)*h)
+    if (mode === 'V') course((top ? 1.03 : 0.92)*h,blockY+stackHeight+(top ? 0.48 : 0.37)*h)
     else course(blockEnd+0.45*h,barEnd+1.3*h)
   }
   return boxes
@@ -81,43 +82,51 @@ export function select_layout_configuration(results) {
   return best
 }
 
-// Segment vs axis-aligned rectangle. First test for interior intersection
-// on the two box axes and the segment normal. Otherwise the closest pair
-// includes a segment endpoint or a rectangle corner.
-function segmentDistance([l,t,r,b], [x,y], [u,v], cutoff=Infinity) {
-  const dx = u-x, dy = v-y
-  const gx = Math.max(l-Math.max(x,u),Math.min(x,u)-r)
-  const gy = Math.max(t-Math.max(y,v),Math.min(y,v)-b)
-  if (gx >= cutoff || gy >= cutoff) return Infinity
-  const len2 = dx*dx+dy*dy
-  if (gx < 0 && gy < 0 && (!len2 ||
-      Math.abs(dx*(t+b-2*y)-dy*(l+r-2*x)) < Math.abs(dx)*(b-t)+Math.abs(dy)*(r-l))) return -1 // interior overlap
-  const distance = (a,c) => Math.hypot(Math.max(l-a,0,a-r),Math.max(t-c,0,c-b))
-  let best = Math.min(distance(x,y),distance(u,v))
-  if (!len2) return best
-  for (const a of [l,r]) for (const c of [t,b]) {
-    const s = ((a-x)*dx+(c-y)*dy)/len2
-    if (s > 0 && s < 1) best = Math.min(best,Math.hypot(a-x-s*dx,c-y-s*dy))
-  }
-  return best
+// Local axes point inward from the G3 corner. The polygon includes the
+// empty spaces between components, but omits the largest clear triangle.
+export function cornerPolygon(boxes) {
+  const width = Math.max(...boxes.map(b=>b[2]))
+  const height = Math.max(...boxes.map(b=>b[3]))
+  const cut = largestEmptyTriangle(width,height,boxes.map(b=>[width-b[2],height-b[3]]))
+  const vertices = [[0,0],[width,0]]
+  if (cut) vertices.push([width,height-cut.b],[width-cut.a,height])
+  else vertices.push([width,height])
+  vertices.push([0,height])
+  return vertices
 }
 
-function conflicts(box,a,b,margin) {
-  return segmentDistance(box,a,b,margin) < margin
+function squaredDistance(x,y,dx,dy) {
+  const length2 = dx*dx+dy*dy
+  const t = length2 ? Math.min(1,Math.max(0,(x*dx+y*dy)/length2)) : 0
+  return (x-t*dx)**2+(y-t*dy)**2
 }
 
-function clearance(points,boxes) {
+// Clip each leg against the interior of a convex polygon. A negative result
+// distinguishes penetration from permitted boundary contact at zero margin.
+export function polygonClearance(points,polygon) {
   let best = Infinity
-  for (const box of boxes) {
-    for (let j=0;j<points.length;j++) {
-      best = Math.min(best,segmentDistance(box,points[j],points[j+1] ?? points[j],best))
-      if (best <= 0) return 0
+  for (let j=0;j<Math.max(1,points.length-1);j++) {
+    const [x,y] = points[j], [u,v] = points[j+1] ?? points[j]
+    let enter = 0, exit = 1
+    for (let i=0;i<polygon.length;i++) {
+      const [a,b] = polygon[i], [c,d] = polygon[(i+1)%polygon.length]
+      const dx = c-a, dy = d-b
+      if (!dx && !dy) continue
+      const start = dx*(y-b)-dy*(x-a)
+      const end = dx*(v-b)-dy*(u-a)
+      if (start<=0 && end<=0) exit = -1
+      else if (start<=0) enter = Math.max(enter,start/(start-end))
+      else if (end<=0) exit = Math.min(exit,start/(start-end))
+      // For disjoint segments at least one closest point is an endpoint.
+      best = Math.min(best,squaredDistance(x-a,y-b,dx,dy),
+        squaredDistance(u-a,v-b,dx,dy),squaredDistance(a-x,b-y,u-x,v-y))
     }
+    if (enter < exit) return -1
   }
-  return best
+  return Math.sqrt(best)
 }
 
-function maximize(points,margin,corner,mode,aspect,w,d) {
+function evaluateCorner(points,margin,corner,mode,aspect,w,d) {
   const min = 1000/aspect, max = 1250/aspect
   const first = components(corner,mode,min,1000)
   const last = components(corner,mode,max,1250)
@@ -133,32 +142,38 @@ function maximize(points,margin,corner,mode,aspect,w,d) {
     }
   }
   if (low > high) return null
-  if (margin === null) return high // Frame fit only, even if the course crosses a box.
 
-  // For ONE box and ONE leg the forbidden heights form an interval:
-  // interpolating two colliding point pairs preserves a gap below margin.
-  // The union need not be connected. Skip only a proven forbidden interval,
-  // then recheck every pair, including ones clear at the previous height.
-  const at = h => components(corner,mode,h,h*aspect)
-  search: while (true) {
-    const boxes = at(high)
-    for (let i=0;i<boxes.length;i++) {
-      for (let j=0;j<points.length;j++) {
-        const a = points[j], b = points[j+1] ?? a
-        if (!conflicts(boxes[i],a,b,margin)) continue
-        if (conflicts(at(low)[i],a,b,margin)) return null
-        let valid = low, invalid = high
-        while (invalid-valid > 1e-8) {
-          const mid = (valid+invalid)/2
-          if (conflicts(at(mid)[i],a,b,margin)) invalid = mid
-          else valid = mid
-        }
-        high = valid
-        continue search
-      }
-    }
-    return high
+  const disposition = {H:'horizontal',I:'intermediate',V:'vertical'}[mode]
+  const factor = boulderExclusionRangeFactors[disposition]
+  const distance = h => {
+    // The boulderRemovalArea is the polygon expanded by a disk of radius H*factor.
+    // Subtracting the radius accounts for rounded corners as well as straight edges.
+    const polygon = cornerPolygon(components(corner,mode,h,h*aspect))
+    return polygonClearance(points,polygon)-h*factor
   }
+  // The supporting objects for the diagonal can switch as H changes.
+  // Search downwards, refining the first feasible interval rather than
+  // assuming global monotonicity. Always include both exact endpoints.
+  const steps = Math.max(1,Math.ceil((high-low)/0.02))
+  let previous = high, best = 0
+  for (let i=0;i<=steps;i++) {
+    let h = i===steps ? low : high-(high-low)*i/steps
+    let gap = distance(h)
+    if (gap>=margin-1e-9) {
+      while (previous-h>1e-8) {
+        const mid = (previous+h)/2
+        const candidate = distance(mid)
+        if (candidate>=margin) {
+          h = mid
+          gap = candidate
+        } else previous = mid
+      }
+      return {goodnessNumber:h,minimumDistance:Math.max(margin,gap)}
+    }
+    best = Math.max(best,gap)
+    previous = h
+  }
+  return {goodnessNumber:null,minimumDistance:best}
 }
 
 /**
@@ -167,8 +182,8 @@ function maximize(points,margin,corner,mode,aspect,w,d) {
  * goodnessNumber is the maximum feasible printed title height H in ground
  * metres (title width 1000..1250 m), directly usable by the layout designer.
  * Exact margin contact is allowed. At zero margin, interiors may not overlap.
- * minimumDistance is the closest course clearance at that H, in metres.
- * For infeasible results report the best attainable clearance instead,
+ * minimumDistance measures clearance to the boulder removal area at H, in metres.
+ * For infeasible results report the best sampled clearance instead,
  * or null when no permitted title height fits the frame.
  */
 export function evaluate_layout_configurations(pointSequence,courseMargin=defaultCourseMargin,title,isLandscape,frameMargin=42) {
@@ -190,26 +205,9 @@ export function evaluate_layout_configurations(pointSequence,courseMargin=defaul
       w/2+(corner[1]==='L' ? x : -x), d/2+(corner[0]==='T' ? -y : y)
     ])
     return ['H','I','V'].map(mode=>{
-      const heightFor = margin => maximize(points,margin,corner,mode,aspect,w,d)
-      const goodnessNumber = heightFor(courseMargin)
+      const result = evaluateCorner(points,courseMargin,corner,mode,aspect,w,d)
+      const {goodnessNumber,minimumDistance} = result ?? {goodnessNumber:null,minimumDistance:null}
       const feasible = goodnessNumber !== null
-      let minimumDistance = null
-      if (feasible) {
-        minimumDistance = clearance(points,components(corner,mode,goodnessNumber,goodnessNumber*aspect))
-      } else if (heightFor(null) !== null) {
-        // Unlike H, feasible margin thresholds are monotone. Find the largest
-        // achievable clearance to sub-millimetre accuracy for diagnostics.
-        let low = 0, high = courseMargin
-        if (heightFor(0) !== null) {
-          while (high-low > 0.0001) {
-            const mid = low+(high-low)/2
-            if (mid === low || mid === high) break
-            if (heightFor(mid) === null) high = mid
-            else low = mid
-          }
-        }
-        minimumDistance = low
-      }
       return {configuration:corner+'-'+mode,feasible,goodnessNumber,minimumDistance}
     })
   })

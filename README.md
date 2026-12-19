@@ -19,10 +19,21 @@ frame margin starts at 42 m.
 Select a cell to preview its optimized title height H. The second line
 shows the minimum course clearance at that height in metres. Orange outlines
 mark the greatest feasible clearance, with the first such layout selected.
-Infeasible cells show the best attainable clearance across allowed heights.
+Infeasible cells show the best sampled clearance across allowed heights.
 No fit means no permitted height fits the frame.
+Clearance is the shortest distance from any course point or connecting leg
+to the boulder removal area. G3 and the two layout bounds form a rectangle.
+The diagonal removes the largest empty triangle at its inward corner.
+The removal area includes the polygon and a buffer around it of 0.57 H
+for Vertical, 0.39 H for Horizontal and 0.36 H for Intermediate. The course
+margin is measured from the outside of this buffer at each candidate height.
+
 The evaluation uses reference rectangles for supporting text and the logo,
-so actual artwork may differ slightly from the evaluated bounds.
+so actual artwork may differ slightly from the evaluated bounds. The design
+tool measures the rendered artwork. Both use the same diagonal calculation.
+The evaluator checks heights from largest to smallest at intervals of at
+most 0.02 m and refines the first feasible boundary by bisection. A narrower
+isolated feasible interval can fall between samples.
 
 ## Design layout configurations
 

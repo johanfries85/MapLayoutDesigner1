@@ -20,6 +20,7 @@ p{text-align:center;min-height:1.5em;margin:12px 0}
 #preview.zoomed{cursor:grab;touch-action:none}
 #preview.zoomed:active{cursor:grabbing}
 #zoom-level{min-width:5ch;text-align:center}
+#preview.hide-layout-bounds .layout-bounds,
 #preview.hide-boulders :is(#boulders,#excluded-boulders),
 #preview.hide-excluded-boulders #excluded-boulders,
 #preview.hide-a3 :is(#a3,#a3-label),
@@ -83,6 +84,7 @@ td button.best{box-shadow:inset 0 0 0 2px #dd5400}
 <label><input id="show-excluded" data-layer="excluded-boulders" type="checkbox"> Show excluded boulders in red</label>
 <label><input id="show-a3" data-layer="a3" type="checkbox"> G1 – A3 rectangle</label>
 <label><input id="show-inset" data-layer="a3-inset" type="checkbox"> G3 – Inner rectangle</label>
+<label class="manual"><input type="checkbox" data-layer="layout-bounds" checked> Layout bounds</label>
 <button type="button" id="hide-all">Hide all</button>
 <button type="button" id="show-all">Show all</button>
 <button type="button" id="restore-defaults" disabled>Restore defaults</button>
@@ -111,6 +113,9 @@ td button.best{box-shadow:inset 0 0 0 2px #dd5400}
 <label for="title-height">H · Title height</label>
 <input id="title-height" type="range" min="1" max="200" step="0.1" value="200" disabled>
 <output for="title-height"></output>
+<label for="exclusion-range">boulderExclusionRangeFactor</label>
+<input id="exclusion-range" type="range" min="0" max="3" step="0.01" disabled>
+<output for="exclusion-range"></output>
 <label for="separation">frameSeparationFactor</label>
 <input id="separation" type="range" min="0" max="2" step="0.01" value="0.55" disabled>
 <output for="separation"></output>
@@ -168,7 +173,7 @@ td button.best{box-shadow:inset 0 0 0 2px #dd5400}
 <div id="preview"></div>
 </main>
 <script type="module">
-import { placeDetails } from './logo_layout.mjs'
+import { placeDetails, largestEmptyTriangle, boulderExclusionRangeFactors as exclusionDefaults } from './logo_layout.mjs'
 const mapForm = document.querySelector('#map')
 const courseForm = document.querySelector('#course')
 const mapSeed = mapForm.querySelector('input')
@@ -300,6 +305,10 @@ for (const toggle of cornerToggles) toggle.onchange = refreshCorners
 document.querySelector('#show-layouts').onclick = () => setAllLayouts(true)
 document.querySelector('#hide-layouts').onclick = () => setAllLayouts(false)
 const titleHeight = document.querySelector('#title-height')
+const exclusionRange = document.querySelector('#exclusion-range')
+exclusionRange.defaultValue = exclusionDefaults.vertical
+exclusionRange.value = exclusionDefaults[disposition.value]
+const exclusionFactors = {...exclusionDefaults}
 const separation = document.querySelector('#separation')
 const rulerSeparation = document.querySelector('#ruler-separation')
 const northArrowScaleFactor = document.querySelector('#north-arrow-scale')
@@ -327,8 +336,8 @@ function createGaps(row,vertical,horizontal) {
   return group
 }
 const courseGaps = {
-  top:createGaps('Top',0.87,1.45),
-  bottom:createGaps('Bottom',0.28,1.68),
+  top:createGaps('Top',0.48,1.03),
+  bottom:createGaps('Bottom',0.37,0.92),
   horizontal:createGaps('Horizontal',0.55,1.14),
   intermediate:sharedGaps
 }
@@ -392,6 +401,74 @@ function drawHorizontalDetails(svg,fromLeft,fromTop,edge,rowEdge,frameEdge,credi
   if (credits) place(credits,creditEdge,frameEdge)
   svg.append(group)
 }
+function drawLayoutBounds(svg,frame,group) {
+  // Measure the transformed artwork before drawing guides, in page coordinates.
+  const box = group.getBBox()
+  const [row,column] = group.dataset.corner.split('-')
+  const x = column === 'left' ? box.x+box.width : box.x
+  const y = row === 'top' ? box.y+box.height : box.y
+  const frameX = frame.x.baseVal.value+(column === 'left' ? 0 : frame.width.baseVal.value)
+  const frameY = frame.y.baseVal.value+(row === 'top' ? 0 : frame.height.baseVal.value)
+  const guides = document.createElementNS(svg.namespaceURI,'path')
+  guides.setAttribute('class','layout-bounds')
+  guides.setAttribute('d',`M${x} ${frameY} V${y} H${frameX}`)
+  guides.setAttribute('fill','none')
+  guides.setAttribute('stroke','#007b96')
+  guides.setAttribute('stroke-width','0.6')
+  guides.setAttribute('stroke-dasharray','3 1.5')
+  guides.setAttribute('pointer-events','none')
+  svg.append(guides)
+
+  // Measure the logo, explanation and credits separately even when stacked.
+  const objects = group.querySelectorAll(':scope > :not(.corner-block), .corner-block > *')
+  const toPage = svg.getScreenCTM().inverse()
+  const points = Array.from(objects,node=>{
+    const rect = node.getBoundingClientRect()
+    const nearest = new DOMPoint(column==='left' ? rect.right : rect.left,
+      row==='top' ? rect.bottom : rect.top).matrixTransform(toPage)
+    return [Math.max(0,Math.sign(x-frameX)*(x-nearest.x)),
+            Math.max(0,Math.sign(y-frameY)*(y-nearest.y))]
+  })
+  const cut = largestEmptyTriangle(Math.abs(x-frameX),Math.abs(y-frameY),points)
+  const polygon = {x,y,frameX,frameY,cut}
+  if (!cut) return polygon // One object occupies the corner itself.
+  const diagonal = guides.cloneNode(false)
+  diagonal.classList.add('corner-diagonal')
+  diagonal.setAttribute('stroke','#914699')
+  diagonal.setAttribute('d',`M${x} ${y+Math.sign(frameY-y)*cut.b} L${x+Math.sign(frameX-x)*cut.a} ${y}`)
+  svg.append(diagonal)
+  return polygon
+}
+
+function nearCorner(px,py,{x,y,frameX,frameY,cut},range) {
+  // Distances from the intersection of the two bounds back toward G3.
+  const dx = (px-x)*Math.sign(frameX-x)
+  const dy = (py-y)*Math.sign(frameY-y)
+  // Only boulders inside G3 reach this test. The nearest point on the
+  // original rectangle is either in the polygon or beyond its diagonal.
+  if (dx < -range || dy < -range) return false
+  const u = Math.max(0,dx), v = Math.max(0,dy)
+  if (!cut || u/cut.a+v/cut.b >= 1) return Math.hypot(dx-u,dy-v) <= range
+  // Project onto the finite diagonal from (a,0) to (0,b).
+  const {a,b} = cut
+  const t = Math.max(0,Math.min(1,((a-dx)*a+dy*b)/(a*a+b*b)))
+  return Math.hypot(dx-a*(1-t),dy-b*t) <= range
+}
+
+let designBoulders = []
+function classifyBoulders(svg,frame,polygons,range) {
+  const visible = svg.querySelector('#boulders')
+  const excluded = svg.querySelector('#excluded-boulders')
+  const left = Number(frame.getAttribute('x')), top = Number(frame.getAttribute('y'))
+  const right = left+Number(frame.getAttribute('width'))
+  const bottom = top+Number(frame.getAttribute('height'))
+  for (const {circle,x,y} of designBoulders) {
+    const outside = x<left || x>right || y<top || y>bottom
+    const target = outside || polygons.some(p=>nearCorner(x,y,p,range)) ? excluded : visible
+    if (circle.parentNode !== target) target.append(circle)
+  }
+}
+
 function updateCorners() {
   const svg = preview.querySelector('svg')
   const frame = svg.querySelector('#a3-inset')
@@ -428,9 +505,13 @@ function updateCorners() {
   const revisionGap = h*revisionSeparation.valueAsNumber/metresPerMm
   document.querySelector('output[for="revision-separation"]').value = revisionSeparation.valueAsNumber.toFixed(2)
   document.querySelector('output[for="block-separation"]').value = blockSeparation.valueAsNumber.toFixed(2)
-  svg.querySelectorAll('.corner-title,.corner-ruler,.corner-arrow,.corner-block,.corner-course').forEach(node=>node.remove())
+  svg.querySelectorAll('.corner-artwork,.layout-bounds').forEach(node=>node.remove())
   for (const toggle of cornerToggles) {
     if (!toggle.checked) continue
+    const artwork = document.createElementNS(svg.namespaceURI,'g')
+    artwork.setAttribute('class','corner-artwork')
+    artwork.dataset.corner = toggle.dataset.corner
+    svg.append(artwork)
     const [row,column] = toggle.dataset.corner.split('-')
     const gaps = courseGaps[disposition.value === 'vertical' ? row : disposition.value]
     const [vertical,horizontal] = gaps.querySelectorAll('input')
@@ -444,13 +525,13 @@ function updateCorners() {
     path.setAttribute('fill','currentColor')
     path.setAttribute('d',d)
     path.setAttribute('transform',`translate(${x} ${y}) scale(${h/metresPerMm/inkHeight}) translate(${-x1} ${inkHeight-y2})`)
-    svg.append(path)
+    artwork.append(path)
 
     const ruler = rulerTemplate.cloneNode(true)
     ruler.removeAttribute('id')
     ruler.setAttribute('class','corner-ruler')
     const rulerX = x === left ? x+width/metresPerMm-Number(ruler.dataset.spacing) : x
-    svg.append(ruler)
+    artwork.append(ruler)
     // Measure the bar alone, excluding ticks and labels.
     const bounds = ruler.querySelector('rect').getBBox()
     const stroke = Number(ruler.querySelector('path').getAttribute('stroke-width'))
@@ -469,7 +550,7 @@ function updateCorners() {
       const blockY = row === 'top' ? barEdge+blockGap : barEdge-blockGap-box.height
       courseEdgeY = fromTop ? blockY+box.height : blockY
       block.setAttribute('transform',`translate(${blockX} ${blockY-box.y})`)
-      svg.append(block)
+      artwork.append(block)
     }
     if (disposition.value === 'vertical' && !textBlock) continue
 
@@ -479,7 +560,7 @@ function updateCorners() {
     arrow.setAttribute('fill','currentColor')
     arrow.setAttribute('aria-label','North arrow')
     arrow.removeAttribute('transform')
-    svg.append(arrow)
+    artwork.append(arrow)
     const symbol = arrow.getBBox()
     const arrowHeight = h/metresPerMm+gap+bounds.height+stroke
     const scale = arrowHeight/symbol.height
@@ -507,7 +588,7 @@ function updateCorners() {
       const frameEdge = frame.y.baseVal.value+(fromTop ? revisionInset : frame.height.baseVal.value-revisionInset)
       const creditGap = revisionGap+(fromTop ? 0 : 40/metresPerMm)
       const creditEdge = fromLeft ? arrowX+symbol.width*scale+creditGap : arrowX-creditGap
-      drawHorizontalDetails(svg,fromLeft,fromTop,edge,rowEdge,frameEdge,creditEdge)
+      drawHorizontalDetails(artwork,fromLeft,fromTop,edge,rowEdge,frameEdge,creditEdge)
       courseEdgeY = frameEdge+(fromTop ? 1 : -1)*(textBlock.credits?.box.height ?? 0)
     }
     if (courseTemplate && textBlock) {
@@ -524,11 +605,19 @@ function updateCorners() {
       const cy = courseEdgeY+(fromTop ? courseDY : -courseDY-courseBounds.height)
       const course = courseTemplate.cloneNode(true)
       course.setAttribute('transform',`translate(${cx-courseBounds.x} ${cy-courseBounds.y})`)
-      svg.append(course)
+      artwork.append(course)
     }
+  }
+  if (!evaluating) {
+    const polygons = Array.from(svg.querySelectorAll('.corner-artwork'),group=>drawLayoutBounds(svg,frame,group))
+    const factor = exclusionRange.valueAsNumber
+    const rangeMetres = factor*h
+    document.querySelector('output[for="exclusion-range"]').value = factor.toFixed(2)+' ('+rangeMetres.toFixed(1)+' m)'
+    classifyBoulders(svg,frame,polygons,rangeMetres/metresPerMm)
   }
 }
 disposition.onchange = () => {
+  exclusionRange.value = exclusionFactors[disposition.value]
   northArrowScaleFactor.value = arrowScales[disposition.value]
   refreshCorners()
 }
@@ -541,6 +630,10 @@ northArrowScaleFactor.oninput = () => {
   updateCorners()
 }
 arrowSeparation.oninput = titleHeight.oninput = rulerSeparation.oninput = separation.oninput = updateCorners
+exclusionRange.oninput = () => {
+  exclusionFactors[disposition.value] = exclusionRange.value
+  updateCorners()
+}
 function updateLayoutColor() {
   document.querySelector('#swatch').style.backgroundColor = layoutColor.value
   preview.querySelector('svg')?.setAttribute('color',layoutColor.value)
@@ -600,15 +693,21 @@ restoreDefaults.onclick = () => {
   rulerSeparation.value = rulerSeparation.defaultValue
   separation.value = separation.defaultValue
   titleHeight.value = titleHeight.max
+  Object.assign(exclusionFactors,exclusionDefaults)
+  exclusionRange.value = exclusionFactors[disposition.value]
   updateCorners()
   zoomAt(0)
   layoutColor.value = [...layoutColor.options].find(option=>option.defaultSelected).value
   updateLayoutColor()
-  setAllVisible(false)
+  restoreLayers()
   margin.value = margin.defaultValue
   margin.oninput()
 }
-setAllVisible(false)
+function restoreLayers() {
+  for (const toggle of layers) toggle.checked = toggle.defaultChecked
+  updateVisibility()
+}
+restoreLayers()
 
 function updateControls() {
   restoreDefaults.disabled = busy || margin.disabled
@@ -639,6 +738,11 @@ function displayMap(source,seed) {
   const svg = new DOMParser().parseFromString(payload.svg,'image/svg+xml')
   if (svg.documentElement.localName !== 'svg') throw Error('Invalid preview SVG')
   preview.replaceChildren(svg.documentElement)
+  if (!evaluating) {
+    // Reconsider both sets, including boulders inside the old reserved area.
+    designBoulders = Array.from(preview.querySelectorAll('#boulders circle,#excluded-boulders circle'),
+      circle=>({circle,x:Number(circle.getAttribute('cx')),y:Number(circle.getAttribute('cy'))}))
+  }
   fullView = preview.firstElementChild.getAttribute('viewBox').trim().split(/[ ,]+/).map(Number)
   if (seed !== renderedSeed) zoomAt(0)
   else updateView()
@@ -666,6 +770,7 @@ function displayMap(source,seed) {
   verticalArrowY.disabled = verticalArrowX.disabled = !textBlock
   preview.querySelectorAll('#map-title,#north-arrow,#logo,#game-info,#credits,#course-info').forEach(node=>node.remove())
   nameOffset.disabled = titleHeight.disabled = rulerSeparation.disabled = separation.disabled = false
+  exclusionRange.disabled = evaluating
   updateLayoutColor()
   if (evaluating) showResults(payload.results)
   else updateCorners()

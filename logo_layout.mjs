@@ -1,3 +1,8 @@
+// Radius of the boulder removal area in multiples of title height H.
+export const boulderExclusionRangeFactors = Object.freeze({
+  vertical:0.57, horizontal:0.39, intermediate:0.36
+})
+
 // Page millimetres. Keep all components at their intended print size.
 export function placeDetails(ratio, creditWidth, rows, area, stack, arrow, position='auto') {
   const {left,right,top,bottom,centerX} = area
@@ -121,4 +126,25 @@ export function bottomCornerLayout(top,bottom,target,titleHeight,right=false,spl
   const shift = baseline-Math.max(top+70,target-titleHeight-13)
   return {right,baseline,titleBottom,arrowBottom:baseline-6.66-13,shift,split,
     courseTop:split ? top : top+shift-10}
+}
+
+// Measure distances from the corner being cut off. With triangle legs a,b,
+// each nearest object corner (p,q) must satisfy p/a + q/b >= 1.
+// In u=1/a, v=1/b these are half-planes. Minimizing log(u)+log(v)
+// maximizes the removed area. This concave minimum occurs at a vertex.
+export function largestEmptyTriangle(width,height,points) {
+  const constraints = [[width,0],[0,height],...points]
+  let best = null
+  for (let i=0;i<constraints.length;i++) {
+    const [p,q] = constraints[i]
+    for (let j=0;j<i;j++) {
+      const [r,s] = constraints[j]
+      const det = p*s-q*r
+      if (!det) continue
+      const u = (s-q)/det, v = (p-r)/det
+      if (u<=0 || v<=0 || constraints.some(([x,y])=>x*u+y*v < 1-1e-9)) continue
+      if (!best || u*v < best.product) best = {a:1/u,b:1/v,product:u*v}
+    }
+  }
+  return best
 }

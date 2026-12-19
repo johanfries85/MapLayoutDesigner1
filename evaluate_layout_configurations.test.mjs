@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { evaluate_layout_configurations as evaluate, select_layout_configuration as select } from './evaluate_layout_configurations.mjs'
+import { evaluate_layout_configurations as evaluate, select_layout_configuration as select, cornerPolygon, polygonClearance } from './evaluate_layout_configurations.mjs'
 
 test('selection prioritizes height, then clearance, then evaluation order',()=>{
   const tall = {configuration:'TL-I',feasible:true,goodnessNumber:120,minimumDistance:400}
@@ -16,7 +16,7 @@ import { measureTitleText } from './title_outline.mjs'
 
 const title = 'Boulder Forest 1'
 test('omitting the course margin uses 400 m and preserves explicit overrides',()=>{
-  const points = [[-1600,1100]]
+  const points = [[-600,1343]]
   const defaults = evaluate(points,undefined,title,true)
   assert.deepEqual(defaults,evaluate(points,400,title,true))
   assert.notDeepEqual(defaults,evaluate(points,0,title,true))
@@ -40,34 +40,55 @@ test('all 12 preserve ties at full width for different titles and orientations',
 })
 
 test('crossing leg blocks a title even with both endpoints clear',()=>{
-  const a = local(400,-50), b = local(400,220)
+  const a = local(400,-100), b = local(400,1250)
   assert.ok(vertical([a]).feasible)
   assert.ok(vertical([b]).feasible)
   assert.deepEqual(vertical([a,b]),{configuration:'TL-V',feasible:false,goodnessNumber:null,minimumDistance:0})
   assert.ok(!vertical([local(400,100),local(400,100)]).feasible)
 })
 
-test('largest feasible height can lie between two infeasible endpoints',()=>{
-  const result = vertical([local(200,58),local(1200,100)],5)
-  // Use two obstacles connected via a detour outside the title instead.
-  assert.equal(result.feasible,false)
-  const detour = [local(200,54),local(200,-50),local(1200,-50),local(1200,100)]
-  close(vertical(detour,5).goodnessNumber,1195/(aspect+0.55))
+test('empty gaps inside the layout polygon are reserved',()=>{
+  // Between G3 and the title, outside every component at every height.
+  assert.equal(vertical([local(200,20)]).feasible,false)
+  // The ruler label reaches 35 m beyond the right edge of the title.
+  close(vertical([local(1200,100)],5).goodnessNumber,1160/(aspect+0.55+0.57))
 })
 
 test('minimum width, margin equality, and infeasible below minimum',()=>{
-  const x = 1000+0.55*1000/aspect+20
+  const x = 1000+(0.55+0.57)*1000/aspect+35+20
   close(vertical([local(x,100)],20).minimumDistance,20)
-  assert.ok(Math.abs(vertical([local(x,100)],40).minimumDistance-20)<0.001)
+  close(vertical([local(x,100)],40).minimumDistance,20)
   close(vertical([local(x,100)],20).goodnessNumber,1000/aspect)
   assert.equal(vertical([local(x-0.01,100)],20).goodnessNumber,null)
 })
 
-test('clearance uses the interior of a diagonal leg and the nearest title corner',()=>{
-  const inset = 0.55*1250/aspect
-  const points = [local(inset-50,inset+10),local(inset+10,inset-50)]
-  close(vertical(points,5).minimumDistance,40/Math.sqrt(2))
-  assert.ok(evaluate(points,0,title,true,1400).every(r=>r.minimumDistance===null))
+test('all corners measure clearance from their disposition-specific buffer',()=>{
+  const points = [[-1858,1643],[1858,1643],[1858,-1643],[-1858,-1643]]
+  for (const [i,corner] of ['TL','TR','BR','BL'].entries()) {
+    const results = evaluate([points[i]],10,title,true)
+    for (const [mode,factor] of Object.entries({V:0.57,H:0.39,I:0.36})) {
+      const result = results.find(r=>r.configuration===corner+'-'+mode)
+      close(result.goodnessNumber,1250/aspect)
+      close(result.minimumDistance,200-factor*result.goodnessNumber)
+    }
+  }
+  // Outside the polygon but inside the buffer even at minimum H.
+  const blocked = vertical([local(200,-20)],0)
+  assert.equal(blocked.feasible,false)
+  assert.equal(blocked.minimumDistance,0)
+})
+
+test('diagonal leaves the cut triangle available and blocks crossing legs',()=>{
+  const polygon = cornerPolygon([[1,1,100,40],[1,1,40,100]])
+  close(polygonClearance([[90,90]],polygon),40/Math.sqrt(2))
+  close(polygonClearance([[80,80],[90,90]],polygon),20/Math.sqrt(2))
+  close(polygonClearance([[70,70]],polygon),0)
+  assert.ok(polygonClearance([[110,0],[0,110]],polygon)<0)
+  assert.ok(polygonClearance([[5,5],[5,5]],polygon)<0)
+  close(polygonClearance([[-50,10],[10,-50]],polygon),40/Math.sqrt(2))
+  const rectangle = cornerPolygon([[1,1,100,100]])
+  close(polygonClearance([[103,104]],rectangle),5)
+  assert.ok(evaluate([[0,0]],0,title,true,1400).every(r=>r.minimumDistance===null))
 })
 
 test('G3 inset and orientation change the coordinates without rotating the points',()=>{
