@@ -79,12 +79,15 @@ The preview uses the local date in YYYY-MM-DD format. The course name and
 length appear together in course purple at 13 pt. The length sums
 straight legs between successive final course points in metres. The label
 rounds to the nearest metre and `metaData.course_length_m` retains full precision.
-The optional seventh argument is the map layout color. The preview
+The optional seventh argument is the map layout color. The eighth argument,
+`courseMargin`, sets the minimum course clearance in metres and defaults to 400.
+Pass `undefined` for the color to use the default orange with a custom margin.
+The preview
 automatically uses `tmp_dir/lostandfound_logo.png` when present.
 The SVG embeds the PNG at its original aspect ratio, 50 mm wide.
 
 For maps with a generation seed, `get_course_map()` evaluates all 12 configurations
-using a 400 m course margin and a 42 m frame margin. It selects the largest
+using the requested course margin and a 42 m frame margin. It selects the largest
 feasible title height, then the greatest minimum clearance for equal heights.
 Exact ties retain evaluation order. The evaluation preview independently
 selects by clearance first. If no configuration is feasible, the public

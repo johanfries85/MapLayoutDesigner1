@@ -304,9 +304,10 @@ function drawDetails(png,generation,course,layout,metrics,ruler,arrow) {
 export const layoutDefaults = Object.freeze({marginMetres:42,courseMargin:defaultCourseMargin})
 const defaultColor = '#dd5400'
 
-export function get_course_map(mapPath, mapMetadataPath, coursePath, courseMetadataPath, logoPath, courseName = '', mapLayoutColor = defaultColor) {
+export function get_course_map(mapPath, mapMetadataPath, coursePath, courseMetadataPath, logoPath, courseName = '', mapLayoutColor = defaultColor, courseMargin = defaultCourseMargin) {
+  if (!Number.isFinite(courseMargin) || courseMargin < 0) throw new RangeError('Invalid courseMargin')
   return renderCourseMap(mapPath,mapMetadataPath,coursePath,courseMetadataPath,logoPath,courseName,
-    mapLayoutColor,false,layoutDefaults.marginMetres)
+    mapLayoutColor,false,layoutDefaults.marginMetres,courseMargin)
 }
 
 export function previewCourseMap(mapPath, mapMetadataPath, coursePath, courseMetadataPath, logoPath, courseName = '', marginMetres = layoutDefaults.marginMetres) {
@@ -314,7 +315,7 @@ export function previewCourseMap(mapPath, mapMetadataPath, coursePath, courseMet
     defaultColor,true,marginMetres)
 }
 
-function renderCourseMap(mapPath,mapMetadataPath,coursePath,courseMetadataPath,logoPath,courseName,mapLayoutColor,preview,marginMetres) {
+function renderCourseMap(mapPath,mapMetadataPath,coursePath,courseMetadataPath,logoPath,courseName,mapLayoutColor,preview,marginMetres,courseMargin) {
   if (logoPath && typeof logoPath === 'object' && !(logoPath instanceof URL)) throw Error('Expected a logo path')
   if (typeof courseName !== 'string') throw Error('Expected courseName to be a string')
   if (!Number.isFinite(marginMetres) || marginMetres < 25 || marginMetres >= 1485)
@@ -347,7 +348,7 @@ function renderCourseMap(mapPath,mapMetadataPath,coursePath,courseMetadataPath,l
   const points = route.map(project)
   const outline = !preview && titleOutline(map.generation?.seed)
   const {info,area,layout,ruler,northArrow,details,courseInfo,title,selection,boxes} = outline
-    ? selectedArtwork(route,outline,width,height,inset,map,course,logoPath,courseName,courseLength)
+    ? selectedArtwork(route,outline,width,height,inset,map,course,logoPath,courseName,courseLength,courseMargin)
     : previewArtwork(course,map,width,height,metresPerMm,marginMetres,project,inset,logoPath,courseName,courseLength)
   const segments = preview && area ? segmentGuides(area,project,metresPerMm,layout) : ''
   const overlay = info
@@ -387,7 +388,7 @@ function renderCourseMap(mapPath,mapMetadataPath,coursePath,courseMetadataPath,l
     preview_mm: {left,top,width:canvasWidth,height:canvasHeight},
     map_layout_color: mapLayoutColor,
     layout_area_m: area,
-    ...(selection ? {layout_configuration:selection,layout_boxes_mm:boxes,course_margin_m:layoutDefaults.courseMargin} : {}),
+    ...(selection ? {layout_configuration:selection,layout_boxes_mm:boxes,course_margin_m:courseMargin} : {}),
     logo_mm: details.box ?? null,
     credits_mm: details.credit ?? null,
     information_layout: details.mode ?? null,
@@ -506,9 +507,8 @@ function previewArtwork(course,map,width,height,metresPerMm,marginMetres,project
   return {info,area,layout,ruler,northArrow,details,courseInfo,title}
 }
 
-function selectedArtwork(route,outline,width,height,inset,map,course,logoPath,courseName,courseLength) {
-  const {courseMargin,marginMetres} = layoutDefaults
-  const results = evaluate_layout_configurations(route,undefined,outline.title,!course.isPortraitOrientation,marginMetres)
+function selectedArtwork(route,outline,width,height,inset,map,course,logoPath,courseName,courseLength,courseMargin) {
+  const results = evaluate_layout_configurations(route,courseMargin,outline.title,!course.isPortraitOrientation,layoutDefaults.marginMetres)
   const selection = select_layout_configuration(results)
   if (!selection) throw Error('No feasible layout configuration at the required course margin of '+courseMargin+' m')
   const boxes = configurationBoxes(selection,outline,width,height,inset)

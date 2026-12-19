@@ -131,6 +131,11 @@ test('four exported files use the same transform and map ID', t => {
     const [winner] = candidates.filter(r=>r.feasible).sort((a,b)=>
       b.goodnessNumber-a.goodnessNumber || b.minimumDistance-a.minimumDistance)
     assert.deepEqual(metaData.layout_configuration,winner)
+    assert.equal(metaData.course_margin_m,400)
+    const withMargin = margin => get_course_map(...files,undefined,'',undefined,margin)
+    assert.equal(withMargin(0).metaData.course_margin_m,0)
+    assert.throws(()=>withMargin(-1),/Invalid courseMargin/)
+    assert.throws(()=>withMargin(5000),/No feasible layout configuration.*5000 m/)
     const titleBox = metaData.layout_boxes_mm.title
     assert.equal(titleBox.height,winner.goodnessNumber/10)
     assert.ok(svg.split('id="map-title"')[1].includes(`translate(${titleBox.x} ${titleBox.y+titleBox.height})`))
