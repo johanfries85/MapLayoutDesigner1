@@ -7,7 +7,8 @@
 body{margin:0;background:#e6eeea;color:#193e37;font:16px system-ui}
 form,label{display:flex;align-items:center;gap:8px}
 form{background:white;justify-content:center;flex-wrap:wrap;padding:12px;gap:12px 24px}
-input,button{font:inherit;border:1px solid #aec5bc;border-radius:6px;padding:7px}
+input,button,select{font:inherit;border:1px solid #aec5bc;border-radius:6px;padding:7px}
+#swatch{width:1.2em;height:1.2em;border-radius:4px}
 input{width:11ch}
 button{background:#edf5f2;color:#185648;cursor:pointer;min-width:36px}
 button[type=submit]{background:#185648;color:white;padding-inline:16px}
@@ -24,6 +25,19 @@ img[hidden]{display:none}
 <form>
   <label>Map seed <input name="map" type="number" min="1" max="4294967295" required value="1"></label>
   <label>Course seed <input name="course" type="number" min="1" max="4294967295" required value="1"></label>
+  <label>Map layout color <span id="swatch" aria-hidden="true"></span>
+<select id="layout-color">
+  <option value="#ed1016">Clear red</option>
+  <optgroup label="MATLAB gem">
+    <option value="#1171be">Blue</option>
+    <option value="#dd5400" selected>Orange</option>
+    <option value="#edb120">Yellow</option>
+    <option value="#8516d1">Purple</option>
+    <option value="#3baa32">Green</option>
+    <option value="#2fbeef">Light blue</option>
+    <option value="#d1048b">Magenta</option>
+  </optgroup>
+</select></label>
   <button type="submit">Generate</button>
 </form>
 <nav aria-label="Map zoom">
@@ -85,7 +99,14 @@ viewport.onpointermove = event=>{
 }
 viewport.onlostpointercapture = () => { drag = null }
 const {map,course} = form.elements
-let loadedMap
+const color = document.querySelector('#layout-color')
+const swatch = document.querySelector('#swatch')
+let loadedMap, displayedCourse
+swatch.style.backgroundColor = color.value
+color.onchange = () => {
+  swatch.style.backgroundColor = color.value
+  if (displayedCourse !== undefined) draw(true)
+}
 for (const input of [map,course]) {
   for (const step of [-1,1]) {
     const button = document.createElement('button')
@@ -105,23 +126,29 @@ async function generate(kind,params) {
   if (!response.ok) throw Error(await response.text())
   return response
 }
-form.onsubmit = async event => {
+form.onsubmit = event => {
   event.preventDefault()
-  const mapSeed = map.valueAsNumber, courseSeed = course.valueAsNumber
+  draw(false)
+}
+async function draw(recolor) {
+  const mapSeed = recolor ? loadedMap.seed : map.valueAsNumber
+  const courseSeed = recolor ? displayedCourse : course.valueAsNumber
+  displayedCourse = undefined
   for (const control of form.elements) control.disabled = true
   image.hidden = true
   drag = null
-  zoomAt(0)
+  if (!recolor) zoomAt(0)
   try {
     if (loadedMap?.seed !== mapSeed) {
       status.value = 'Generating map '+mapSeed+'…'
       loadedMap = await (await generate('map',{seed:mapSeed})).json()
     }
     status.value = 'Generating course '+courseSeed+'…'
-    const response = await generate('course',{seed:courseSeed,mapId:loadedMap.id})
+    const response = await generate(recolor ? 'layout' : 'course',{seed:courseSeed,mapId:loadedMap.id,mapLayoutColor:color.value})
     if (image.src) URL.revokeObjectURL(image.src)
     image.src = URL.createObjectURL(await response.blob())
     await image.decode()
+    displayedCourse = courseSeed
     image.hidden = false
     renderView()
     status.value = 'Map '+mapSeed+' · Course '+courseSeed

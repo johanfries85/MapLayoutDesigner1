@@ -68,7 +68,7 @@ function generateMap(seed) {
   return savedMap().id
 }
 
-function generateCourse(seed, mapId, marginMetres=layoutDefaults.marginMetres, reuseCourse=false) {
+function generateCourse(seed, mapId, marginMetres=layoutDefaults.marginMetres, reuseCourse=false,mapLayoutColor) {
   if (!mapId || savedMap().id !== mapId) throw Error('The saved map changed. Refresh the preview.')
   if (reuseCourse) {
     const course = JSON.parse(readFileSync(paths[3],'utf8'))
@@ -84,7 +84,7 @@ function generateCourse(seed, mapId, marginMetres=layoutDefaults.marginMetres, r
   }
   const courseName = 'Course of the day ' + new Date().toLocaleDateString('sv-SE')
   const inputs = [...paths,existsSync(logoPath) ? logoPath : undefined,courseName]
-  return finalMap ? get_course_map(...inputs).svg : previewCourseMap(...inputs,marginMetres).svg
+  return finalMap ? get_course_map(...inputs,mapLayoutColor).svg : previewCourseMap(...inputs,marginMetres).svg
 }
 
 if (!evaluating && !finalMap && process.argv.length > 2) {
@@ -124,7 +124,7 @@ if (!evaluating && !finalMap && process.argv.length > 2) {
         return res.writeHead(200,{'Content-Type':'application/json'}).end(JSON.stringify(finalMap ? savedMap() : previewMap()))
       }
       const margin = Number(url.searchParams.get('margin') ?? layoutDefaults.marginMetres)
-      const svg = generateCourse(seed,url.searchParams.get('mapId'),margin,url.pathname === '/generate-layout')
+      const svg = generateCourse(seed,url.searchParams.get('mapId'),margin,url.pathname === '/generate-layout',url.searchParams.get('mapLayoutColor') ?? undefined)
       if (evaluating) {
         const course = JSON.parse(readFileSync(paths[3],'utf8'))
         const points = readFileSync(paths[2],'utf8').trim().split(/\r?\n/).slice(1)
