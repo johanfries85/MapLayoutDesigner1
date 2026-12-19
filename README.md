@@ -92,7 +92,8 @@ renderer throws an error. Seedless inputs retain the legacy rendering path.
 
 `metaData.layout_configuration` records the selected configuration, goodness
 number and minimum distance. `metaData.layout_boxes_mm` contains its reference
-rectangles in page millimetres. Boulders inside those rectangles are excluded.
+rectangles in page millimetres. The final map excludes boulders whose centres
+are outside G3 or inside or on the selected layout's buffered corner polygon.
 The evaluator assumes the standard logo and text sizes. Unusually long
 course names or credits can extend outside their reference rectangles.
 

@@ -87,6 +87,30 @@ test('course geometry and line clearances at 1:10000', t => {
   assert.doesNotMatch(get_course_map(...files).svg,/<path d=|aria-label="\d+"/)
 })
 
+test('final boulders respect G3 and only the winning buffered polygon',t=>{
+  const dir = mkdtempSync(join(tmpdir(),'clearing-'))
+  t.after(()=>rmSync(dir,{recursive:true}))
+  const files = ['map.csv','map.json','course.csv','course.json'].map(n=>join(dir,n))
+  writeFileSync(files[1],JSON.stringify({map_id:'a',generation:{seed:1}}))
+  writeFileSync(files[2],'x,y\n0,0\n100,50\n')
+  writeFileSync(files[3],JSON.stringify({map_id:'a',course_seed:1,isPortraitOrientation:false}))
+  writeFileSync(files[0],'x,y\n0,0\n')
+  const {layout_configuration:choice,layout_boxes_mm:boxes} = get_course_map(...files).metaData
+  const [corner,mode] = choice.configuration.split('-')
+  const left = corner[1]==='L', top = corner[0]==='T'
+  const edge = Math.max(...Object.values(boxes).map(b=>10*(left ? b.x+b.width : 420-b.x)-42))
+  const buffer = choice.goodnessNumber*{V:0.57,H:0.39,I:0.36}[mode]
+  const point = (x,y)=>[(left?1:-1)*(x-2058),(top?1:-1)*(1443-y)]
+  const keep = [point(edge+buffer+1,1),point(4116,2886)]
+  const remove = [point(1,1),point(edge+buffer-1,1),point(4117,2886)]
+  writeFileSync(files[0],'x,y\n'+[...keep,...remove].join('\n'))
+  const dots = get_course_map(...files).svg.split('id="boulders"')[1].split('</g>')[0]
+  assert.equal(dots.match(/<circle/g)?.length,keep.length)
+  for (const [x,y] of keep) {
+    assert.ok(dots.includes(`cx="${Number((210+x/10).toFixed(3))}" cy="${Number((148.5-y/10).toFixed(3))}"`))
+  }
+})
+
 test('four exported files use the same transform and map ID', t => {
   const dir = mkdtempSync(join(tmpdir(),'layout-'))
   t.after(()=>rmSync(dir,{recursive:true}))

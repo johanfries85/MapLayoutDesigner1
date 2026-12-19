@@ -126,6 +126,15 @@ export function polygonClearance(points,polygon) {
   return Math.sqrt(best)
 }
 
+// Coordinates in metres, measured inward from the selected G3 corner.
+export function boulderRemovalArea(corner,mode,h,aspect) {
+  const disposition = {H:'horizontal',I:'intermediate',V:'vertical'}[mode]
+  return {
+    polygon:cornerPolygon(components(corner,mode,h,h*aspect)),
+    radius:h*boulderExclusionRangeFactors[disposition]
+  }
+}
+
 function evaluateCorner(points,margin,corner,mode,aspect,w,d) {
   const min = 1000/aspect, max = 1250/aspect
   const first = components(corner,mode,min,1000)
@@ -143,13 +152,11 @@ function evaluateCorner(points,margin,corner,mode,aspect,w,d) {
   }
   if (low > high) return null
 
-  const disposition = {H:'horizontal',I:'intermediate',V:'vertical'}[mode]
-  const factor = boulderExclusionRangeFactors[disposition]
   const distance = h => {
     // The boulderRemovalArea is the polygon expanded by a disk of radius H*factor.
     // Subtracting the radius accounts for rounded corners as well as straight edges.
-    const polygon = cornerPolygon(components(corner,mode,h,h*aspect))
-    return polygonClearance(points,polygon)-h*factor
+    const {polygon,radius} = boulderRemovalArea(corner,mode,h,aspect)
+    return polygonClearance(points,polygon)-radius
   }
   // The supporting objects for the diagonal can switch as H changes.
   // Search downwards, refining the first feasible interval rather than

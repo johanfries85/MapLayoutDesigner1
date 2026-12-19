@@ -1,4 +1,5 @@
-import { evaluate_layout_configurations, configurationBoxes, select_layout_configuration, defaultCourseMargin } from './evaluate_layout_configurations.mjs'
+import { evaluate_layout_configurations, configurationBoxes, select_layout_configuration,
+  defaultCourseMargin, boulderRemovalArea, polygonClearance } from './evaluate_layout_configurations.mjs'
 import { execFileSync } from 'node:child_process'
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -355,14 +356,18 @@ function renderCourseMap(mapPath,mapMetadataPath,coursePath,courseMetadataPath,l
   // Keep coordinates relative to the A3 sheet while expanding the preview symmetrically.
   let extent = Math.max(width,height)/2
   const visible = [], excluded = []
-  const occupied = boxes && Object.values(boxes)
+  const halfG3Width = width/2*metresPerMm-marginMetres
+  const halfG3Height = height/2*metresPerMm-marginMetres
+  const [corner,mode] = selection?.configuration.split('-') ?? []
+  const removal = selection && boulderRemovalArea(corner,mode,selection.goodnessNumber,
+    (outline.x2-outline.x1)/outline.inkHeight)
   for (const [x,y] of boulders) {
     extent = Math.max(extent, Math.abs(x)/metresPerMm, Math.abs(y)/metresPerMm)
-    const insideG3 = Math.abs(x) <= width/2*metresPerMm-marginMetres &&
-                     Math.abs(y) <= height/2*metresPerMm-marginMetres
-    const [px,py] = project([x,y])
-    const covered = occupied ? occupied.some(b=>px>=b.x && px<=b.x+b.width && py>=b.y && py<=b.y+b.height)
-      : insideInformation(x,y,info)
+    const insideG3 = Math.abs(x) <= halfG3Width && Math.abs(y) <= halfG3Height
+    const covered = removal ? polygonClearance([[
+      halfG3Width+(corner[1]==='L' ? x : -x),
+      halfG3Height+(corner[0]==='T' ? -y : y)
+    ]],removal.polygon) <= removal.radius : insideInformation(x,y,info)
     const group = insideG3 && !covered ? visible : excluded
     group.push([x,y])
   }
