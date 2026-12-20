@@ -110,10 +110,15 @@ test('final boulders respect G3 and only the winning buffered polygon',t=>{
   const svgPath = join(dir,'exported','courseMap.svg')
   const csvPath = join(dir,'exported','courseMap.csv')
   const args = [...files,undefined,'Morning','#335577',400,42]
-  exportCourseMap(...args,svgPath,csvPath)
+  const metadataPath = join(dir,'exported','courseMap_metadata.json')
+  const metadata = exportCourseMap(...args,svgPath,csvPath,metadataPath)
+  assert.deepEqual(JSON.parse(readFileSync(metadataPath,'utf8')),metadata)
   assert.equal(readFileSync(svgPath,'utf8'),get_course_map(...args).svg)
   assert.equal(readFileSync(csvPath,'utf8'),'x,y\n'+keep.join('\n')+'\n')
-  assert.throws(()=>exportCourseMap(...args,svgPath,files[0]),/distinct/)
+  assert.throws(()=>exportCourseMap(...args,svgPath,files[0],metadataPath),/distinct/)
+  assert.throws(()=>exportCourseMap(...args,svgPath,csvPath),/JSON/)
+  for (const conflict of [svgPath,csvPath,files[1]])
+    assert.throws(()=>exportCourseMap(...args,svgPath,csvPath,conflict),/distinct/)
   for (const [x,y] of keep) {
     assert.ok(dots.includes(`cx="${Number((210+x/10).toFixed(3))}" cy="${Number((148.5-y/10).toFixed(3))}"`))
   }

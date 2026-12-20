@@ -15,6 +15,7 @@ export function test_exportCourseMap(mapSeed=1,courseSeed=1) {
   const logo = join(import.meta.dirname,'tmp_dir','lostandfound_logo.png')
   const {courseLayoutMargin,marginMetres} = layoutDefaults
   const svg = join(dir,'courseMap.svg'), csv = join(dir,'courseMap.csv')
+  const metadataPath = join(dir,'courseMap_metadata.json')
   let loadedMap
   function generate(map,course) {
     if (!Number.isInteger(map) || map<1 || map>9999) throw Error('Invalid map seed')
@@ -27,10 +28,11 @@ export function test_exportCourseMap(mapSeed=1,courseSeed=1) {
     }
     exportCourse(course,...paths,courseLayoutMargin,marginMetres)
     const name = 'Course of the day '+new Date().toLocaleDateString('sv-SE')
-    const {page_mm} = exportCourseMap(...paths,existsSync(logo)?logo:undefined,name,undefined,
-      courseLayoutMargin,marginMetres,svg,csv)
-    // Keep the last complete pair available even if the files are moved.
-    return {page:{...page_mm,map,course},svg:readFileSync(svg),csv:readFileSync(csv)}
+    exportCourseMap(...paths,existsSync(logo)?logo:undefined,name,undefined,
+      courseLayoutMargin,marginMetres,svg,csv,metadataPath)
+    // Keep the complete export available even if the files are moved.
+    const metadata = readFileSync(metadataPath,'utf8')
+    return {page:{...JSON.parse(metadata).page_mm,map,course},svg:readFileSync(svg),csv:readFileSync(csv),metadata}
   }
   let current = generate(mapSeed,courseSeed)
   const html = readFileSync(join(import.meta.dirname,'test_exportCourseMap.html'),'utf8')
@@ -46,6 +48,7 @@ export function test_exportCourseMap(mapSeed=1,courseSeed=1) {
       }
     }
     res.setHeader('Cache-Control','no-store')
+    if (url.pathname==='/courseMap_metadata.json') return res.writeHead(200,{'Content-Type':'application/json'}).end(current.metadata)
     if (url.pathname==='/courseMap.svg') return res.writeHead(200,{'Content-Type':'image/svg+xml'}).end(current.svg)
     if (url.pathname==='/courseMap.csv') return res.writeHead(200,{'Content-Type':'text/csv'}).end(current.csv)
     if (url.pathname!=='/') return res.writeHead(404).end()

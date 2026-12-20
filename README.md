@@ -27,6 +27,23 @@ The page displays the A3 SVG returned by `get_course_map()`. Change either
 seed with the arrows or enter a number and press Enter. Changing just the
 course reuses the map. The input files are kept in `tmp_dir/final`.
 
+## Export a course map
+
+```js
+import { exportCourseMap } from './exportCourseMap.mjs'
+
+const metaData = exportCourseMap(
+  mapPath, mapMetadataPath, coursePath, courseMetadataPath, logoPath,
+  courseName, mapLayoutColor, courseLayoutMargin, frameMargin,
+  courseMapSvgPath, courseMapCsvPath, courseMapMetadataPath
+)
+```
+
+The first nine arguments match `get_course_map()`. The final three paths are
+required and must be distinct. The JSON file contains the returned layout metadata.
+Run `npm.cmd run test_exportCourseMap` to generate `courseMap.svg`, `courseMap.csv`
+and `courseMap_metadata.json` in `tmp_files/exported/` and preview the export.
+
 ## World and SVG coordinates
 
 `exportCourseMap()` preserves the original world coordinates of visible boulders
