@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { exportMap } from '../../map_generators/BoulderForestGenerator1/map_generation/exportMap.js'
 import { exportCourse } from '../../course_setters/CourseSetter1/exportCourse.mjs'
-import { exportMapCourse } from './exportMapCourse.mjs'
+import { exportCourseMap } from './exportCourseMap.mjs'
 import { layoutDefaults } from './get_course_map.mjs'
 
 export function test_exportCourseMap(mapSeed=1,courseSeed=1) {
@@ -27,7 +27,7 @@ export function test_exportCourseMap(mapSeed=1,courseSeed=1) {
     }
     exportCourse(course,...paths,courseLayoutMargin,marginMetres)
     const name = 'Course of the day '+new Date().toLocaleDateString('sv-SE')
-    const {page_mm} = exportMapCourse(...paths,existsSync(logo)?logo:undefined,name,undefined,
+    const {page_mm} = exportCourseMap(...paths,existsSync(logo)?logo:undefined,name,undefined,
       courseLayoutMargin,marginMetres,svg,csv)
     // Keep the last complete pair available even if the files are moved.
     return {page:{...page_mm,map,course},svg:readFileSync(svg),csv:readFileSync(csv)}

@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { mkdtempSync, writeFileSync, readFileSync, rmSync } from 'node:fs'
-import { exportMapCourse } from './exportMapCourse.mjs'
+import { exportCourseMap } from './exportCourseMap.mjs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { get_course_map, previewCourseMap, layoutDefaults } from './get_course_map.mjs'
@@ -110,10 +110,10 @@ test('final boulders respect G3 and only the winning buffered polygon',t=>{
   const svgPath = join(dir,'exported','courseMap.svg')
   const csvPath = join(dir,'exported','courseMap.csv')
   const args = [...files,undefined,'Morning','#335577',400,42]
-  exportMapCourse(...args,svgPath,csvPath)
+  exportCourseMap(...args,svgPath,csvPath)
   assert.equal(readFileSync(svgPath,'utf8'),get_course_map(...args).svg)
   assert.equal(readFileSync(csvPath,'utf8'),'x,y\n'+keep.join('\n')+'\n')
-  assert.throws(()=>exportMapCourse(...args,svgPath,files[0]),/distinct/)
+  assert.throws(()=>exportCourseMap(...args,svgPath,files[0]),/distinct/)
   for (const [x,y] of keep) {
     assert.ok(dots.includes(`cx="${Number((210+x/10).toFixed(3))}" cy="${Number((148.5-y/10).toFixed(3))}"`))
   }

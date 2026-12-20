@@ -2,7 +2,7 @@ import { mkdirSync, writeFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { renderFinalMap } from './get_course_map.mjs'
 
-export function exportMapCourse(mapPath,mapMetadataPath,coursePath,courseMetadataPath,logoPath,
+export function exportCourseMap(mapPath,mapMetadataPath,coursePath,courseMetadataPath,logoPath,
     courseName,mapLayoutColor,courseLayoutMargin,frameMargin,svgPath,csvPath) {
   const outputs = [svgPath,csvPath]
   if (outputs.some(path=>typeof path!=='string' || !path.trim()))
