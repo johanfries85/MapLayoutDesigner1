@@ -3,6 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "test_exportCourseMap": "node test_exportCourseMap.mjs",
     "test": "node --test layout.test.js get_course_map.test.mjs evaluate_layout_configurations.test.mjs analyse_layout_geometry.test.mjs",
     "analyse_layout_geometry": "node analyse_layout_geometry.mjs",
     "example": "node cli.js examples/map.geojson examples/course.geojson output/lakeside",

@@ -169,6 +169,14 @@ const defaultColor = '#dd5400'
 export function get_course_map(mapPath, mapMetadataPath, coursePath, courseMetadataPath, logoPath,
     courseName = '', mapLayoutColor = defaultColor, courseLayoutMargin = defaultCourseLayoutMargin,
     frameMargin = layoutDefaults.marginMetres) {
+  const {svg,metaData} = renderFinalMap(mapPath,mapMetadataPath,coursePath,courseMetadataPath,logoPath,
+    courseName,mapLayoutColor,courseLayoutMargin,frameMargin)
+  return {svg,metaData}
+}
+
+export function renderFinalMap(mapPath,mapMetadataPath,coursePath,courseMetadataPath,logoPath,
+    courseName='',mapLayoutColor=defaultColor,courseLayoutMargin=defaultCourseLayoutMargin,
+    frameMargin=layoutDefaults.marginMetres) {
   if (!Number.isFinite(courseLayoutMargin) || courseLayoutMargin < 0) throw new RangeError('Invalid courseLayoutMargin')
   return renderCourseMap(mapPath,mapMetadataPath,coursePath,courseMetadataPath,logoPath,courseName,
     mapLayoutColor,false,frameMargin,courseLayoutMargin)
@@ -304,7 +312,7 @@ ${northArrow?.svg ?? (preview ? `<defs><g id="preview-arrow">${northArrowPaths}<
 ${courseInfo}
 ${details.svg ?? ''}
 </svg>`
-  return {svg, metaData}
+  return preview ? {svg,metaData} : {svg,metaData,visible}
 }
 
 function selectedArtwork(route,outline,width,height,inset,map,course,logoPath,courseName,courseLength,courseLayoutMargin,frameMargin) {
