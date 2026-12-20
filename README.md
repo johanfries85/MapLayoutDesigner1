@@ -27,6 +27,43 @@ The page displays the A3 SVG returned by `get_course_map()`. Change either
 seed with the arrows or enter a number and press Enter. Changing just the
 course reuses the map. The input files are kept in `tmp_dir/final`.
 
+## World and SVG coordinates
+
+`exportCourseMap()` preserves the original world coordinates of visible boulders
+in `courseMap.csv`. The same conversion applies to course points and boulders.
+
+- World coordinates `(x, y)` are in metres from the centre of the A3 sheet.
+  Positive x points east (right) and positive y points north (up).
+- SVG coordinates `(u, v)` are in the root `viewBox` of `courseMap.svg`.
+  The origin is the top-left paper corner. Positive u points right and
+  positive v points down. One SVG unit represents 1 mm on paper and 10 m
+  in the world at 1:10,000.
+
+Use the full sheet dimensions `W` and `H` from `metaData.page_mm.width` and
+`metaData.page_mm.height`, or the width and height of the exported SVG viewBox.
+The frame margin does not change the origin or scale.
+
+| Orientation | W (mm) | H (mm) | World origin in SVG (u, v) |
+|---|---:|---:|---|
+| Landscape | 420 | 297 | (210, 148.5) |
+| Portrait | 297 | 420 | (148.5, 210) |
+
+```js
+// World metres to SVG units
+u = W / 2 + x / 10
+v = H / 2 - y / 10
+
+// SVG units to world metres
+x = (u - W / 2) * 10
+y = (H / 2 - v) * 10
+```
+
+For example, a boulder at (100, 50) m lies 10 mm right and 5 mm above
+the centre. Its SVG position is (220, 143.5) in landscape or (158.5, 205)
+in portrait. The renderer rounds projected positions to 0.001 mm, so use
+the CSV for full precision. For pointer input, convert screen pixels to
+root SVG coordinates first, accounting for zoom and pan.
+
 ## Evaluate layout configurations
 
 With the dependencies and sibling repositories described below, run

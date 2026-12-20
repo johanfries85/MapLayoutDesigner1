@@ -26,10 +26,23 @@ button[type=submit]{background:#185648;color:white}
   <button type="submit">Generate</button>
   <span role="status"></span>
 </form>
+<p>For each map and course, this test calls <code>exportCourseMap()</code> and reads both files back from <code>tmp_files/exported/</code>.</p>
+<p>The first panel displays <code>courseMap.svg</code> directly. The second plots only the boulders in <code>courseMap.csv</code> at the same scale.</p>
 <p>Scroll to zoom and drag to pan. Ground coordinates are in metres, with (0, 0) at the centre of both sheets.</p>
+<details>
+  <summary>Convert between world and SVG coordinates</summary>
+  <p id="dimensions"></p>
+  <p>World (x, y) in metres → SVG (u, v) in millimetres<br>
+    <code>u = W / 2 + x / 10 &nbsp; v = H / 2 − y / 10</code></p>
+  <p>SVG (u, v) → world (x, y)<br>
+    <code>x = (u − W / 2) × 10 &nbsp; y = (H / 2 − v) × 10</code></p>
+  <p>North points up, so moving north increases y and decreases v. Use the full sheet dimensions regardless of frame margin or zoom.</p>
+</details>
 <main></main>
 <script type="module">
 const {width,height,map,course}=PAGE_SIZE
+document.querySelector('#dimensions').textContent =
+  `W = ${width} mm, H = ${height} mm. World (0, 0) maps to SVG (${width/2}, ${height/2}). At 1:10,000, 1 mm represents 10 m.`
 const form=document.querySelector('form')
 const status=form.querySelector('span')
 for(const [name,value] of Object.entries({map,course})){
