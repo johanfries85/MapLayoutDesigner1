@@ -166,10 +166,12 @@ function drawDetails(png,generation,course,layout) {
 export const layoutDefaults = Object.freeze({marginMetres:42,courseLayoutMargin:defaultCourseLayoutMargin})
 const defaultColor = '#dd5400'
 
-export function get_course_map(mapPath, mapMetadataPath, coursePath, courseMetadataPath, logoPath, courseName = '', mapLayoutColor = defaultColor, courseLayoutMargin = defaultCourseLayoutMargin) {
+export function get_course_map(mapPath, mapMetadataPath, coursePath, courseMetadataPath, logoPath,
+    courseName = '', mapLayoutColor = defaultColor, courseLayoutMargin = defaultCourseLayoutMargin,
+    frameMargin = layoutDefaults.marginMetres) {
   if (!Number.isFinite(courseLayoutMargin) || courseLayoutMargin < 0) throw new RangeError('Invalid courseLayoutMargin')
   return renderCourseMap(mapPath,mapMetadataPath,coursePath,courseMetadataPath,logoPath,courseName,
-    mapLayoutColor,false,layoutDefaults.marginMetres,courseLayoutMargin)
+    mapLayoutColor,false,frameMargin,courseLayoutMargin)
 }
 
 export function previewCourseMap(mapPath, mapMetadataPath, coursePath, courseMetadataPath, logoPath, courseName = '', marginMetres = layoutDefaults.marginMetres) {
@@ -210,7 +212,7 @@ function renderCourseMap(mapPath,mapMetadataPath,coursePath,courseMetadataPath,l
   const points = route.map(project)
   const outline = !preview && titleOutline(map.generation?.seed)
   const {ruler='',northArrow,details,courseInfo,title='',selection,boxes} = outline
-    ? selectedArtwork(route,outline,width,height,inset,map,course,logoPath,courseName,courseLength,courseLayoutMargin)
+    ? selectedArtwork(route,outline,width,height,inset,map,course,logoPath,courseName,courseLength,courseLayoutMargin,marginMetres)
     : preview ? {
         details:drawDetails(logoPath && readLogo(logoPath),map.generation,course,{}),
         courseInfo:drawCourseInfo(courseName,courseLength,0,0,true)
@@ -305,8 +307,8 @@ ${details.svg ?? ''}
   return {svg, metaData}
 }
 
-function selectedArtwork(route,outline,width,height,inset,map,course,logoPath,courseName,courseLength,courseLayoutMargin) {
-  const results = evaluate_layout_configurations(route,courseLayoutMargin,outline.title,!course.isPortraitOrientation,layoutDefaults.marginMetres)
+function selectedArtwork(route,outline,width,height,inset,map,course,logoPath,courseName,courseLength,courseLayoutMargin,frameMargin) {
+  const results = evaluate_layout_configurations(route,courseLayoutMargin,outline.title,!course.isPortraitOrientation,frameMargin)
   const selection = select_layout_configuration(results)
   if (!selection) throw Error('No feasible layout configuration at the required course margin of '+courseLayoutMargin+' m')
   const boxes = configurationBoxes(selection,outline,width,height,inset)

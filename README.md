@@ -89,7 +89,7 @@ const { svg, metaData } = get_course_map(
   'tmp_dir/course_points.csv', 'tmp_dir/course_points_metadata.json',
   resolve('tmp_dir/lostandfound_logo.png'),
   'Course of the day ' + new Date().toLocaleDateString('sv-SE'),
-  '#dd5400'
+  '#dd5400', 400, 42
 )
 ~~~
 
@@ -101,13 +101,15 @@ straight legs between successive final course points in metres. The label
 rounds to the nearest metre and `metaData.course_length_m` retains full precision.
 The optional seventh argument is the map layout color. The eighth argument,
 `courseLayoutMargin`, sets the minimum course clearance in metres and defaults to 400.
+The optional ninth argument, `frameMargin`, sets the distance from the paper edge
+to the inner frame edge in ground metres. It defaults to 42 and must be at least 25 and less than 1485.
 Pass `undefined` for the color to use the default orange with a custom margin.
 The preview
 automatically uses `tmp_dir/lostandfound_logo.png` when present.
 The SVG embeds the PNG at its original aspect ratio, 50 mm wide.
 
 For maps with a generation seed, `get_course_map()` evaluates all 12 configurations
-using the requested course margin and a 42 m frame margin. It selects the largest
+using the requested course and frame margins. It selects the largest
 feasible title height, then the greatest minimum clearance for equal heights.
 Exact ties retain evaluation order. The evaluation preview independently
 selects by clearance first. If no configuration is feasible, the public
@@ -162,7 +164,7 @@ The frame extends 25 m outward from G3 with rounded outer corners.
 Hiding G3 leaves the frame visible. Print at actual size.
 
 The G1–G3 margin slider adjusts all four sides from 25 to 250 m in 1 m steps
-using the saved map and course. The public renderer uses a fixed 42 m frame margin.
+using the saved map and course. The public renderer defaults to a 42 m frame margin.
 The separate Setup 2 evaluation preview starts with a 400 m course margin.
 The preview passes a 400 m course layout margin and the current frame margin
 to CourseSetter1 at course generation. The final map uses a 42 m frame margin.

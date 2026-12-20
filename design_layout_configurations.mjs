@@ -83,7 +83,8 @@ function generateCourse(seed, mapId, marginMetres=layoutDefaults.marginMetres, r
   }
   const courseName = 'Course of the day ' + new Date().toLocaleDateString('sv-SE')
   const inputs = [...paths,existsSync(logoPath) ? logoPath : undefined,courseName]
-  return finalMap ? get_course_map(...inputs,mapLayoutColor).svg : previewCourseMap(...inputs,marginMetres).svg
+  return finalMap ? get_course_map(...inputs,mapLayoutColor,layoutDefaults.courseLayoutMargin,marginMetres).svg
+    : previewCourseMap(...inputs,marginMetres).svg
 }
 
 if (!evaluating && !finalMap && process.argv.length > 2) {
