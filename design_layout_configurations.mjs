@@ -75,10 +75,9 @@ function generateCourse(seed, mapId, marginMetres=layoutDefaults.marginMetres, r
     if (course.course_seed !== seed || course.map_id !== mapId)
       throw Error('The saved course changed. Generate the course again.')
   } else {
-    const {metaData} = exportCourse(seed, ...paths)
-    if (!metaData.generation?.git_commit_hash && setterHash) {
-      metaData.generation = {generator:'CourseSetter1',seed,...metaData.generation,
-        git_commit_hash:metaData.git_commit_hash ?? setterHash}
+    const {metaData} = exportCourse(seed, ...paths, layoutDefaults.courseLayoutMargin, marginMetres)
+    if (!metaData.git_hash && setterHash) {
+      metaData.git_hash = metaData.generation?.git_commit_hash ?? metaData.git_commit_hash ?? setterHash
       writeFileSync(paths[3],JSON.stringify(metaData,null,2)+'\n')
     }
   }
@@ -123,7 +122,7 @@ if (!evaluating && !finalMap && process.argv.length > 2) {
         generateMap(seed)
         return res.writeHead(200,{'Content-Type':'application/json'}).end(JSON.stringify(finalMap ? savedMap() : previewMap()))
       }
-      const margin = Number(url.searchParams.get('margin') ?? layoutDefaults.marginMetres)
+      const margin = finalMap ? layoutDefaults.marginMetres : Number(url.searchParams.get('margin') ?? layoutDefaults.marginMetres)
       const svg = generateCourse(seed,url.searchParams.get('mapId'),margin,url.pathname === '/generate-layout',url.searchParams.get('mapLayoutColor') ?? undefined)
       if (evaluating) {
         const course = JSON.parse(readFileSync(paths[3],'utf8'))

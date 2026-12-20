@@ -135,7 +135,7 @@ map_id pair. It returns an SVG string and layout metadata without writing files.
 The A3 sheet is centred on (0, 0) at 1:10,000 with positive y pointing north.
 It covers 2970 by 4200 metres when isPortraitOrientation is true and 4200 by
 2970 metres otherwise. The SVG excludes boulders whose centres fall outside
-G3 (42 m inside the A3 outline by default) or inside the selected map information region, including its
+G3 (42 m inside the A3 outline by default) or inside the selected buffered corner polygon, including its
 boundary. The preview checkbox shows or hides those boulders in red without
 regenerating the map. Coordinates remain relative to the sheet. The first
 course point is the start triangle and the last is the double-circle finish.
@@ -152,7 +152,7 @@ unavailable. If a number overlaps
 or comes within 20 m of a visible boulder edge, the renderer finds the nearest
 translation on a 0.01 m grid that clears all such edges by at least 20 m and
 keeps the ink at least 30 m from its control centre. If no move shorter than
-50 m qualifies, it keeps the initial position. The A3 and map information
+50 m qualifies, it keeps the initial position. The A3 and inner frame
 outlines can be toggled independently.
 The frame, ruler, title and north arrow share the Map layout color, orange (`#dd5400`) by default.
 Pass `'#335577'` as the seventh argument to `get_course_map` to
@@ -164,39 +164,11 @@ Hiding G3 leaves the frame visible. Print at actual size.
 The G1–G3 margin slider adjusts all four sides from 25 to 250 m in 1 m steps
 using the saved map and course. The public renderer uses a fixed 42 m frame margin.
 The separate Setup 2 evaluation preview starts with a 400 m course margin.
-G2 shows the original reserved area and still controls boulder exclusion.
-The layout area replaces each G2 edge shared with G1 by the corresponding
-G3 edge. Its bounds in metres are recorded in layout_area_m.
-G8 and G9 reserve 1,000 m for the center segment when possible and split
-the remaining width equally, up to 130 m per side. Their
-shared slider adjusts both outer widths equally and preserves the proportions
-when the layout area changes. The readout shows the widths in metres.
-**Restore defaults** resets the layout choice, sliders, color and visibility controls
-while keeping the current map and course.
-In **Vertical**, the 1 km ruler and north arrow share the title edge nearest the map's
-vertical centerline. A centered title uses its left edge.
-Its top stroke sits 130 m below the bottom of the title. It remains visible
-when the guides are hidden. Slider adjustments affect the browser preview only.
-
-In this arrangement the N starts 210 m below the bottom edge of the ruler bar. The arrow's visible
-height equals the distance from that edge to the top of the title's capital B.
-The arrow appears when both the ruler and title are present.
-
-The preview's **Layout** menu defaults to **Automatic**. It uses **Horizontal, both sides**
-when the group fits between G8 and G9 and **Vertical** otherwise. Both sides places
-the arrow on the side facing the map center. **Horizontal, right side only** always
-places it on the right. The arrow sits 130 m beside the title and ruler and spans
-from the top of the B to the bottom of the ruler bar. Forced horizontal layouts
-can use the outer margins and show a warning if the group exceeds the layout width.
-These choices affect only the browser preview. The generated SVG remains vertical.
-
-The title uses the map generation seed and the Map layout color. It uses
-Segoe UI Bold from Windows when available and Arimo Bold otherwise. Right-hand corners
-align the title to G9. All others start at G8. Vertical strips use the top corner on their own side.
-Horizontal strips use the left corner on their own edge. The title spans the distance from G8
-to G9 up to a maximum width of 1,250 m.
-When the reserved area touches the top of G1, the title's top gap from G3
-matches the outer segment width when space allows.
+The preview passes a 400 m course layout margin and the current frame margin
+to CourseSetter1 at course generation. The final map uses a 42 m frame margin.
+CourseSetter1 adds 50 m for sketch placement. The layout designer independently
+evaluates the exported snapped points and legs. It reads the course revision
+from git_hash. Changing the evaluation margin rechecks the saved course.
 
 # Separate GeoJSON prototype
 Use Node.js 22 or newer. No packages to install.
