@@ -150,7 +150,7 @@ test('four exported files use the same transform and map ID', t => {
     assert.ok(!svg.includes(outside))
     const preview = previewCourseMap(...files).svg
     assert.ok(preview.includes(`viewBox="${width/2-255} ${height/2-255} 510 510"`))
-    const frame = `<rect id="frame" x="2.95" y="2.95" width="${width-5.9}" height="${height-5.9}" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round"/>`
+    const frame = `<rect id="frame" x="2.95" y="2.95" width="${width-5.9}" height="${height-5.9}" fill="none" stroke="currentColor" stroke-opacity="0.7" stroke-width="2.5" stroke-linejoin="round"/>`
     assert.ok(svg.includes('color="#dd5400"'))
     assert.ok(svg.includes(frame))
     assert.ok(preview.includes(frame))

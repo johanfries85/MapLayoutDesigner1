@@ -290,7 +290,7 @@ function renderCourseMap(mapPath,mapMetadataPath,coursePath,courseMetadataPath,l
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${canvasWidth}mm" height="${canvasHeight}mm" viewBox="${left} ${top} ${canvasWidth} ${canvasHeight}" font-family="Arial,sans-serif" color="${mapLayoutColor}">
 <rect x="${left}" y="${top}" width="${canvasWidth}" height="${canvasHeight}" fill="white"/>
 <g id="boulders" fill="${boulderColor}">${dots(visibleMm)}</g>
-<rect id="frame" x="${frameInset}" y="${frameInset}" width="${width-2*frameInset}" height="${height-2*frameInset}" fill="none" stroke="currentColor" stroke-width="${frameWidth}" stroke-linejoin="round"/>
+<rect id="frame" x="${frameInset}" y="${frameInset}" width="${width-2*frameInset}" height="${height-2*frameInset}" fill="none" stroke="currentColor" stroke-opacity="0.7" stroke-width="${frameWidth}" stroke-linejoin="round"/>
 ${preview ? `<g id="excluded-boulders" fill="#e02020">${dots(excluded.map(project))}</g>` : ''}
 ${preview ? `<rect id="a3" width="${width}" height="${height}" fill="none" stroke="#007b96" stroke-width=".8"/>
 <rect id="a3-inset" x="${inset}" y="${inset}" width="${width-2*inset}" height="${height-2*inset}" fill="none" stroke="#276c42" stroke-width=".7"/>` : ''}

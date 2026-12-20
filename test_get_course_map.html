@@ -9,6 +9,8 @@ form,label{display:flex;align-items:center;gap:8px}
 form{background:white;justify-content:center;flex-wrap:wrap;padding:12px;gap:12px 24px}
 input,button,select{font:inherit;border:1px solid #aec5bc;border-radius:6px;padding:7px}
 #swatch{width:1.2em;height:1.2em;border-radius:4px}
+#paleness{width:140px;padding:0;accent-color:#185648}
+#paleness-value{min-width:5ch;text-align:right;font-variant-numeric:tabular-nums}
 input{width:11ch}
 button{background:#edf5f2;color:#185648;cursor:pointer;min-width:36px}
 button[type=submit]{background:#185648;color:white;padding-inline:16px}
@@ -38,6 +40,8 @@ img[hidden]{display:none}
     <option value="#d1048b">Magenta</option>
   </optgroup>
 </select></label>
+  <label>Frame paleness <input id="paleness" type="range" min="0" max="100" value="30">
+    <span id="paleness-value">30%</span></label>
   <button type="submit">Generate</button>
 </form>
 <nav aria-label="Map zoom">
@@ -101,6 +105,22 @@ viewport.onlostpointercapture = () => { drag = null }
 const {map,course} = form.elements
 const color = document.querySelector('#layout-color')
 const swatch = document.querySelector('#swatch')
+const paleness = document.querySelector('#paleness')
+const palenessValue = document.querySelector('#paleness-value')
+let originalSvg, pendingFrame
+function showFrame() {
+  // Change only the frame, leaving the shared layout color intact.
+  const svg = originalSvg.replace('<rect id="frame"', '<rect id="frame" style="stroke-opacity:'+(100-paleness.valueAsNumber)/100+'"')
+  if (image.src) URL.revokeObjectURL(image.src)
+  image.src = URL.createObjectURL(new Blob([svg],{type:'image/svg+xml'}))
+}
+paleness.oninput = () => {
+  palenessValue.textContent = paleness.value+'%'
+  paleness.setAttribute('aria-valuetext',palenessValue.textContent)
+  clearTimeout(pendingFrame)
+  if (originalSvg) pendingFrame = setTimeout(showFrame,60)
+}
+paleness.oninput()
 let loadedMap, displayedCourse
 swatch.style.backgroundColor = color.value
 color.onchange = () => {
@@ -145,8 +165,9 @@ async function draw(recolor) {
     }
     status.value = 'Generating course '+courseSeed+'…'
     const response = await generate(recolor ? 'layout' : 'course',{seed:courseSeed,mapId:loadedMap.id,mapLayoutColor:color.value})
-    if (image.src) URL.revokeObjectURL(image.src)
-    image.src = URL.createObjectURL(await response.blob())
+    originalSvg = await response.text()
+    clearTimeout(pendingFrame)
+    showFrame()
     await image.decode()
     displayedCourse = courseSeed
     image.hidden = false
