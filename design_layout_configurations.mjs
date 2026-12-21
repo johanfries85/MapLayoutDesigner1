@@ -1,9 +1,7 @@
 import { createServer } from 'node:http'
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
-import { execFileSync } from 'node:child_process'
+import { existsSync, mkdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { exportMap } from '../../map_generators/BoulderForestGenerator1/map_generation/exportMap.js'
-import { exportCourse } from '../../course_setters/CourseSetter1/exportCourse.mjs'
+import { generatePreviewMap, generatePreviewCourse } from './preview_inputs.mjs'
 import { get_course_map, previewCourseMap, layoutDefaults } from './get_course_map.mjs'
 import { titleOutline } from './title_outline.mjs'
 import { evaluate_layout_configurations } from './evaluate_layout_configurations.mjs'
@@ -16,20 +14,6 @@ const tmp = join(import.meta.dirname, 'tmp_dir')
 const dir = finalMap ? join(tmp,'final') : evaluating ? join(tmp,'evaluation') : tmp
 const logoPath = join(tmp,'lostandfound_logo.png')
 // Capture the revisions of the two imported exporters at startup. Scope Git's
-// ownership exception to this read and this exact directory on shared desktops.
-function exporterRevision(relativePath) {
-  const cwd = join(import.meta.dirname,relativePath)
-  if (!existsSync(join(cwd,'.git'))) return null
-  try {
-    return execFileSync('git',['-c','safe.directory='+cwd.replaceAll('\\','/'),'rev-parse','--verify','HEAD'],
-      {cwd,encoding:'utf8',stdio:['ignore','pipe','ignore']}).trim()
-  } catch {
-    console.warn('Revision unavailable for',cwd)
-    return null
-  }
-}
-const setterHash = exporterRevision('../../course_setters/CourseSetter1')
-const generatorHash = exporterRevision('../../map_generators/BoulderForestGenerator1')
 mkdirSync(dir, {recursive:true})
 const paths = ['boulders.csv','boulders_metadata.json','course_points.csv','course_points_metadata.json'].map(name => join(dir,name))
 
@@ -59,12 +43,7 @@ function previewMap() {
 
 function generateMap(seed) {
   if (!regenerateMap) throw Error('Map generation is temporarily disabled.')
-  exportMap(seed, paths[0], paths[1])
-  const map = JSON.parse(readFileSync(paths[1],'utf8'))
-  if (!map.generation.git_commit_hash && generatorHash) {
-    map.generation.git_commit_hash = generatorHash
-    writeFileSync(paths[1],JSON.stringify(map,null,2)+'\n')
-  }
+  generatePreviewMap(seed,paths)
   return savedMap().id
 }
 
@@ -75,11 +54,7 @@ function generateCourse(seed, mapId, marginMetres=layoutDefaults.marginMetres, r
     if (course.course_seed !== seed || course.map_id !== mapId)
       throw Error('The saved course changed. Generate the course again.')
   } else {
-    const {metaData} = exportCourse(seed, ...paths, layoutDefaults.courseLayoutMargin, marginMetres)
-    if (!metaData.git_hash && setterHash) {
-      metaData.git_hash = metaData.generation?.git_commit_hash ?? metaData.git_commit_hash ?? setterHash
-      writeFileSync(paths[3],JSON.stringify(metaData,null,2)+'\n')
-    }
+    generatePreviewCourse(seed,paths,layoutDefaults.courseLayoutMargin,marginMetres)
   }
   const courseName = 'Course of the day ' + new Date().toLocaleDateString('sv-SE')
   const inputs = [...paths,existsSync(logoPath) ? logoPath : undefined,courseName]

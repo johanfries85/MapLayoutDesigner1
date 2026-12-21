@@ -17,12 +17,28 @@ footer{justify-content:space-between;font-size:14px}
 form,label{display:flex;align-items:center;gap:8px}
 form{flex-wrap:wrap;gap:16px;background:white;padding:12px;border-radius:8px}
 input{width:11ch;font:inherit;padding:6px;border:1px solid #aac3bb;border-radius:6px}
+select{font:inherit;padding:6px;border:1px solid #aac3bb;border-radius:6px}
+#swatch{width:1.2em;height:1.2em;border-radius:4px}
 button[type=submit]{background:#185648;color:white}
 </style>
 <h2>Course map export</h2>
 <form>
   <label>Map seed <input name="map" type="number" min="1" max="9999" required></label>
   <label>Course seed <input name="course" type="number" min="1" max="4294967295" required></label>
+  <label>Map layout color <span id="swatch" aria-hidden="true"></span>
+    <select name="color">
+      <option value="#ed1016">Clear red</option>
+      <optgroup label="MATLAB gem">
+        <option value="#1171be">Blue</option>
+        <option value="#dd5400" selected>Orange</option>
+        <option value="#edb120">Yellow</option>
+        <option value="#8516d1">Purple</option>
+        <option value="#3baa32">Green</option>
+        <option value="#2fbeef">Light blue</option>
+        <option value="#d1048b">Magenta</option>
+      </optgroup>
+    </select>
+  </label>
   <button type="submit">Generate</button>
   <span role="status"></span>
 </form>
@@ -40,11 +56,19 @@ button[type=submit]{background:#185648;color:white}
 </details>
 <main></main>
 <script type="module">
-const {width,height,map,course}=PAGE_SIZE
+const {width,height,map,course,color}=PAGE_SIZE
 document.querySelector('#dimensions').textContent =
   `W = ${width} mm, H = ${height} mm. World (0, 0) maps to SVG (${width/2}, ${height/2}). At 1:10,000, 1 mm represents 10 m.`
 const form=document.querySelector('form')
-const status=form.querySelector('span')
+const status=form.querySelector('[role=status]')
+const palette=form.elements.namedItem('color')
+const swatch=document.querySelector('#swatch')
+palette.value=color
+swatch.style.backgroundColor=color
+palette.onchange=()=>{
+  swatch.style.backgroundColor=palette.value
+  form.requestSubmit()
+}
 for(const [name,value] of Object.entries({map,course})){
   const input=form.elements.namedItem(name)
   input.value=value
